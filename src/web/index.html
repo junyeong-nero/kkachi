@@ -130,13 +130,16 @@
   /* the conversation is the screen. Over it, from the left, the menu: the button at the top left, or a
      swipe from the left edge (app.js), and it follows the finger. It is `bg` with a shadow on its edge
      (a hairline in dark mode), over a scrim; open, the rest of the app is inert */
-  #top { width: 100%; max-width: 640px; margin: 0 auto; padding: 0 8px; display: flex; align-items: center; }
+  #top { width: 100%; max-width: 640px; margin: 0 auto; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; }
+  /* the home, in the composer next to the photo button: reachable or not, and how many devices are on */
   #home {
-    margin-left: auto; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
+    min-width: 0; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
     border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: inherit; font-size: var(--t-sm); cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease-out);
   }
   #home:empty { display: none; }
+  #home .words { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #home .dot { flex: none; }
   #home.down { color: var(--danger); }
   @media (hover: hover) { #home:hover { background: var(--surface); } }
   #home:active { background: var(--line); }
@@ -513,7 +516,9 @@
   <button type="button" class="icon-btn" id="open-menu" aria-label="메뉴 열기">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
   </button>
-  <button type="button" id="home"></button>
+  <button type="button" class="icon-btn" id="new-chat" aria-label="새 대화">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
 </header>
 <main id="log" aria-live="polite"></main>
 
@@ -530,6 +535,7 @@
         <input id="photo-input" type="file" accept="image/*" multiple>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       </label>
+      <button type="button" id="home"></button>
       <button id="mic" type="button" aria-label="말하기" title="눌러서 말하고 다시 눌러 멈춰요. 받아적은 말은 입력창에 들어가요. Space 를 누른 채로 말해도 돼요">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>

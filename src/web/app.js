@@ -904,7 +904,8 @@ function renderHome() {
   const [cls, words] = reach === "down" ? ["no", "집에 연결할 수 없어요"] : reach === "devices" ? ["off", "집, 기기 목록을 못 읽었어요"]
     : ["ok", devices.length ? t("집, 기기 {n}대 켜짐", { n: on }) : "집"];
   b.classList.toggle("down", reach === "down");
-  b.replaceChildren(el("span", `dot ${cls}`), words);
+  const w = el("span", "words"); w.textContent = words;
+  b.replaceChildren(el("span", `dot ${cls}`), w);
   b.setAttribute("aria-label", t("{words}. 기기 보기", { words: t(words) }));
 }
 $("home").addEventListener("click", () => { pickMenuTab("devices"); setMenu(true); });
@@ -1353,7 +1354,8 @@ function ownForm() {
   });
 }
 
-$("new-conversation").addEventListener("click", async () => {
+// 새 대화: the + at the top right, and the menu row
+async function newChat() {
   const r = await fetch("/api/new-conversation", { method: "POST" });
   if (!r.ok) { toast("새 대화를 시작하지 못했어요"); return; }
   turnId++; stopPlayback();
@@ -1361,7 +1363,9 @@ $("new-conversation").addEventListener("click", async () => {
   document.body.dataset.view = "chat"; setMenu(false, false);
   ready();
   toast("새 대화를 시작했어요");
-});
+}
+$("new-conversation").addEventListener("click", newChat);
+$("new-chat").addEventListener("click", newChat);
 
 // ---- input: the mic button ----
 // Tap to start and tap again to stop, or hold while speaking and let go. pointerdown's default is
