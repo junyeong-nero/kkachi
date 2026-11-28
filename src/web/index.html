@@ -197,6 +197,26 @@
     .in-forward { animation: in-fade var(--dur) var(--ease-out); }
     #menu, body.menu #menu { transition: none; }
   }
+  /* small motion, only for what just happened (nothing plays for a restored conversation):
+     a message sent rises in, Kkachi's bubble a beat after it; a new conversation fades the old one out
+     and the greeting rises in; the send button pops once when there is something to send; a button
+     held gives a little; the home light pulses once when it changes. Reduced motion: none of it */
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes pop { 40% { scale: 1.12; } }
+  @keyframes pulse { 30% { scale: 1.8; opacity: .5; } }
+  .turn.arrive .you { animation: rise 220ms var(--ease-out) both; }
+  .turn.arrive .kkachi { animation: rise 220ms var(--ease-out) 90ms both; }
+  .hello.arrive { animation: rise 280ms var(--ease-out) both; }
+  #log.leaving > * { opacity: 0; transform: translateY(-6px); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+  #send.pop { animation: pop 240ms var(--ease-out); }
+  :is(.icon-btn, #photo, #mic, #send:not(:disabled), #home) { transition-property: background-color, color, scale; transition-duration: var(--dur-fast); }
+  :is(.icon-btn, #photo, #mic, #send:not(:disabled), #home):active { scale: .94; }
+  #home .dot.changed { animation: pulse 500ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) {
+    .turn.arrive :is(.you, .kkachi), .hello.arrive, #send.pop, #home .dot.changed { animation: none; }
+    #log.leaving > * { transform: none; }
+    :is(.icon-btn, #photo, #mic, #send, #home):active { scale: none; }
+  }
   .pane { word-break: keep-all; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px calc(24px + var(--nav-space)); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .pane-in { max-width: 640px; margin: 0 auto; }
   body:not([data-view=chat]) :is(#top, #log, #dock), body:not([data-view=device]):not([data-view=add]) #devices, body:not([data-view=settings]) #settings { display: none; }

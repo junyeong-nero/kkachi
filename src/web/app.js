@@ -299,7 +299,7 @@ const dataUrl = (img) => `data:${img.mimeType};base64,${img.data}`;
 // from: where it came from when not this app ("거실에서", a device conversation), shown above it.
 function addTurn(text, images = [], from = null, fromKkachi = false) {
   $("log").querySelector(".hello")?.remove();
-  const turn = el("article", "turn");
+  const turn = el("article", restoring ? "turn" : "turn arrive");
   if (from) { const label = el("div", fromKkachi ? "from left" : "from"); label.textContent = from; turn.append(label); }
   const you = el("div", "you");
   if (!text && !images.length) you.hidden = true; // a message Kkachi sent: no words of yours
@@ -379,12 +379,13 @@ function addTurn(text, images = [], from = null, fromKkachi = false) {
   };
 }
 
-function clearTranscript() { $("log").replaceChildren(); showHello(); }
+function clearTranscript(animate = false) { $("log").replaceChildren(); showHello(animate); }
+let restoring = false; // a conversation shown again: its turns come in without motion
 // Nothing said yet: who is there and what it can do, in the middle of the screen.
-function showHello() {
+function showHello(animate = false) {
   const log = $("log");
   if (log.querySelector(".turn, .hello")) return;
-  const hello = el("div", "hello", '<img src="/icon.png" alt=""><span class="name">집에 있는 까치예요</span>');
+  const hello = el("div", animate ? "hello arrive" : "hello", '<img src="/icon.png" alt=""><span class="name">집에 있는 까치예요</span>');
   hello.append(text("p", "", "물어보거나 시켜 보세요. 기억해 둘 것도 말해 주세요. 기기를 둔 방은 보고 들을 수 있어요."));
   log.append(hello);
 }
@@ -905,7 +906,9 @@ function renderHome() {
     : ["ok", devices.length ? t("집, 기기 {n}대 켜짐", { n: on }) : "집"];
   b.classList.toggle("down", reach === "down");
   const w = el("span", "words"); w.textContent = words;
-  b.replaceChildren(el("span", `dot ${cls}`), w);
+  const changed = renderHome.last !== undefined && renderHome.last !== cls; // pulses once when it changes
+  renderHome.last = cls;
+  b.replaceChildren(el("span", `dot ${cls}${changed ? " changed" : ""}`), w);
   b.setAttribute("aria-label", t("{words}. 기기 보기", { words: t(words) }));
 }
 $("home").addEventListener("click", () => { pickMenuTab("devices"); setMenu(true); });
@@ -1359,7 +1362,12 @@ async function newChat() {
   const r = await fetch("/api/new-conversation", { method: "POST" });
   if (!r.ok) { toast("새 대화를 시작하지 못했어요"); return; }
   turnId++; stopPlayback();
-  clearTranscript(); shownConversation = null;
+  if ($("log").querySelector(".turn") && !matchMedia("(prefers-reduced-motion: reduce)").matches) { // the old one fades out first
+    $("log").classList.add("leaving");
+    await new Promise((r) => setTimeout(r, 160));
+    $("log").classList.remove("leaving");
+  }
+  clearTranscript(true); shownConversation = null;
   document.body.dataset.view = "chat"; setMenu(false, false);
   ready();
   toast("새 대화를 시작했어요");
@@ -1399,7 +1407,9 @@ const grow = () => {
   say.style.height = "auto";
   const border = say.offsetHeight - say.clientHeight; // scrollHeight leaves the border out
   say.style.height = `${Math.min(say.scrollHeight + border, 200)}px`; // as #say's max-height
+  const was = send.disabled;
   send.disabled = !say.value.trim() && !attached.length;
+  if (was && !send.disabled) { send.classList.remove("pop"); void send.offsetWidth; send.classList.add("pop"); } // something to send now
 };
 
 // ---- input: photos ----
@@ -1578,11 +1588,13 @@ async function restoreConversation(id = null) {
   if (!r) return;
   shownConversation = r.id; restoredAt = Date.now();
   clearTranscript();
+  restoring = true;
   for (const turn of r.turns.slice(-MAX_TURNS)) {
     const v = addTurn(turn.text + (turn.photos ? `${turn.text ? " " : ""}${t("(사진 {n}장)", { n: turn.photos })}` : ""), [], turn.from ? t("{from}에서", { from: turn.from }) : null);
     if (turn.reply) { v.stream(turn.reply); v.finish(); } else if (turn.failed) v.fail("답하지 못했어요"); else v.finish();
     if (turn.from) restored.add(`${turn.from}|${turn.text}`);
   }
+  restoring = false;
   scrollDown(true);
 }
 async function loadConversations() {

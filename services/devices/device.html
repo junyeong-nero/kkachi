@@ -95,13 +95,23 @@
   #said .done { opacity: .45; transition: opacity 300ms var(--ease-out); } /* sentences already spoken */
   #said.working { font-size: 17px; font-weight: 400; color: var(--muted); } /* what Kkachi is doing, until words come */
   #said.draft { color: var(--muted); } /* the answer as it is written, before its voice */
-  @media (prefers-reduced-motion: reduce) { #lines { scroll-behavior: auto; } }
+  /* an exchange done settles up into the list: from the bright words it was to a dim past line; the
+     next one rises in under it */
+  @keyframes settle { from { opacity: 1; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .ex.past.just { animation: settle 500ms var(--ease-out); }
+  .ex.past.just .said { animation: shrink 500ms var(--ease-out); }
+  @keyframes shrink { from { font-size: 26px; } }
+  #now.fresh { animation: rise 300ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { #lines { scroll-behavior: auto; } .ex.past.just, .ex.past.just .said, #now.fresh { animation: none; } }
   /* the connection, at the top right: green connected, a green ring when its screen needs a tap,
      red while it is reconnecting or stopped, grey before it is allowed */
   .dot { flex: none; width: 12px; height: 12px; margin: 0 16px 0 0; border-radius: 50%; }
   .dot.ok { background: var(--ok); }
   .dot.wait { box-shadow: inset 0 0 0 2px var(--ok); }
   .dot.no { background: var(--danger); }
+  .dot.retry { animation: blink 1.4s ease-in-out infinite; } /* reconnecting: it is trying */
+  @keyframes blink { 50% { opacity: .35; } }
   .dot.off { background: var(--muted); opacity: .5; }
   form, #start { margin-top: 32px; width: 100%; }
   #name-input {
@@ -139,9 +149,12 @@
   #talk { border-radius: 50%; } /* round, like Kkachi Home's mic */
   #talk.recording { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   #talk.recording::before { opacity: 1; }
-  #talk:disabled { color: var(--muted); cursor: progress; } /* waiting for Kkachi's answer */
+  #talk:disabled { color: var(--muted); cursor: progress; animation: breathe 1.8s ease-in-out infinite; } /* waiting for Kkachi's answer: it breathes */
+  @keyframes breathe { 50% { scale: 1.04; } }
+  #talk { transition: background-color 120ms var(--ease-out), scale 120ms var(--ease-out); }
+  #talk:active:not(:disabled), #talk.recording { scale: .96; } /* held down */
   #talk-off { grid-area: talk; justify-self: center; max-width: 280px; margin: 0; }
-  @media (prefers-reduced-motion: reduce) { #talk::before { transform: scale(1.03); transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #talk::before { transform: scale(1.03); transition: none; } #talk, #talk:disabled { animation: none; scale: none; } .dot.retry { animation: none; } }
 
   /* the input environment at a glance: which senses are on, and which one Kkachi is using now.
      Anyone in the room can see it */
@@ -486,7 +499,7 @@ function connect() {
     if (!joined || sock !== ws) return; // told to stop, or an older connection that a newer one has replaced
     if (openedAt && Date.now() - openedAt > 5000) retry = 0; // it held: try again at once. One that opens and closes right away is waited out
     openedAt = 0;
-    away ??= setTimeout(() => { status("까치에 다시 연결하는 중…"); conn("no", "다시 연결하는 중"); }, AWAY_MS);
+    away ??= setTimeout(() => { status("까치에 다시 연결하는 중…"); conn("no retry", "다시 연결하는 중"); }, AWAY_MS);
     setTimeout(connect, retry ? Math.min(10_000, 1000 * 2 ** (retry - 1)) : 0);
     retry++;
   };
@@ -808,9 +821,9 @@ const PAST = 30;
 let pinned = true; // at the bottom of the list: new words keep it there; scrolled up to read, it stays
 $("lines").addEventListener("scroll", () => { const l = $("lines"); pinned = l.scrollHeight - l.scrollTop - l.clientHeight < 60; }, { passive: true });
 function follow(force = false) { const l = $("lines"); if (force) pinned = true; if (pinned) l.scrollTop = l.scrollHeight; }
-function pastLine(heard, said) {
+function pastLine(heard, said, just = false) {
   const ex = document.createElement("div"), h = document.createElement("p"), s = document.createElement("p");
-  ex.className = "ex past"; h.className = "heard"; s.className = "said";
+  ex.className = just ? "ex past just" : "ex past"; h.className = "heard"; s.className = "said";
   h.textContent = heard; s.textContent = said;
   ex.append(h, s);
   $("lines").insertBefore(ex, $("now"));
@@ -819,7 +832,8 @@ function pastLine(heard, said) {
 function keepExchange() {
   const heard = $("heard").textContent, said = $("said").className === "working" ? "" : $("said").textContent;
   if (!heard && !said) return;
-  pastLine(heard, said);
+  pastLine(heard, said, true);
+  $("now").classList.remove("fresh"); void $("now").offsetWidth; $("now").classList.add("fresh");
   const kept = [...$("lines").querySelectorAll(".past")].map((x) => [x.firstChild.textContent, x.lastChild.textContent]);
   store.set("lines", JSON.stringify(kept.slice(-PAST)));
 }
