@@ -192,9 +192,11 @@
      motion: the fade only, and the menu appears without sliding */
   @keyframes in-fade { from { opacity: 0; } }
   @keyframes in-forward { from { opacity: 0; transform: translateX(12px); } }
+  @keyframes in-back { from { opacity: 0; transform: translateX(-12px); } } /* desktop: back to the conversation, the mirror of a page coming in */
   .in-forward { animation: in-forward 260ms var(--ease-out); }
+  .in-back { animation: in-back 260ms var(--ease-out); }
   @media (prefers-reduced-motion: reduce) {
-    .in-forward { animation: in-fade var(--dur) var(--ease-out); }
+    .in-forward, .in-back { animation: in-fade var(--dur) var(--ease-out); }
     #menu, body.menu #menu { transition: none; }
   }
   /* small motion, only for what just happened (nothing plays for a restored conversation):
@@ -526,6 +528,29 @@
   @media (prefers-reduced-motion: reduce) { #toast { translate: none; } }
   #diag { display: none; font: 11px/1.35 ui-monospace, monospace; color: var(--muted); padding: 8px 12px; max-height: 22vh; overflow: auto; white-space: pre-wrap; }
   body.debug #diag { display: block; }
+
+  /* by width (.impeccable/design-full.md, Screens by width). Below 768px, the phone: everything above.
+     A tablet, from 768px: the menu still slides in over the conversation; the column is wider, with more
+     room at its sides. A computer, from 1024px: the menu stays at the left as a sidebar (no scrim, no
+     swipe, no menu button) and a page opens beside it. The motion is the same at every width */
+  @media (min-width: 768px) {
+    #top { max-width: 784px; padding: 0 20px; }
+    #log { padding-inline: 32px; }
+    .turn { max-width: 720px; }
+    .you { max-width: 75%; }
+    #dock { max-width: 784px; padding-inline: 28px; }
+    .pane { padding-inline: 32px; }
+  }
+  @media (min-width: 1024px) {
+    body { --side: 300px; padding-left: var(--side); }
+    #menu { width: var(--side); transform: none; visibility: visible; transition: none; box-shadow: 1px 0 0 var(--line); }
+    #scrim, #open-menu { display: none; }
+    #new-chat { margin-left: auto; }
+    #toast { left: calc(50% + var(--side) / 2); } /* over the page, not over the sidebar */
+    /* the sidebar shows where you are: the page open beside it */
+    #menu .menu-row[aria-current=page] { background: var(--surface); }
+    #menu button.device[aria-current=page] { background: var(--line); }
+  }
 </style>
 </head>
 <body data-state="idle" data-view="chat">
@@ -573,7 +598,7 @@
   <div class="pane-in" id="settings-body">
     <!-- the categories; one opened shows only its own settings (app.js: #settings[data-cat]) -->
     <div class="cat-home">
-      <button type="button" class="back" id="settings-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>메뉴</button>
+      <button type="button" class="back" id="settings-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span class="back-to">메뉴</span></button>
       <div class="title-row">
         <h1>설정</h1>
       </div>

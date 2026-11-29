@@ -239,7 +239,7 @@ async function runTurn(my, view, body, t0) {
       else if (e.type === "thinking") view.thinking(e.text, e.start);
       else if (e.type === "tool") view.tool(e);
       else if (e.type === "photo") view.photo(e);
-      else if (e.type === "done") { view.finish(); showChips(view.chips, e.sources, e.changed, e.titles); }
+      else if (e.type === "done") { view.finish(); showChips(view.chips, e.sources, e.changed, e.titles); if (docked.matches) loadConversations(); }
       else if (e.type === "error") { view.fail(e.message, retry(view, body)); if (speak) queue.push(spoken(e.message)); earcon.error(); }
     });
     view.finish();
@@ -736,16 +736,17 @@ async function preview(voice) {
 // shows the menu again, where they were opened from ----
 const page = () => document.body.dataset.view; // chat | device | add | settings
 const chatting = () => page() === "chat" && !menuOpen;
-// Motion (DESIGN.md, What moves): a page comes 12px from the right with a fade; going back, the menu
+// Motion (.impeccable/design-full.md, What moves): a page comes 12px from the right with a fade; going back, the menu
 // slides in. Reduced motion keeps the fades only (CSS).
 function enter(node, how) {
-  node.classList.remove("in-forward");
+  node.classList.remove("in-forward", "in-back");
   void node.offsetWidth; // start again, also when the last one has not finished
   node.classList.add(`in-${how}`);
 }
 const SETTLE = 160; // a switch finishes moving before its list is drawn again
 function openPage(view, deviceId = null) {
   setMenu(false, false);
+  for (const id of ["top", "log", "dock"]) $(id).classList.remove("in-back"); // or it plays again when they are shown
   opened = deviceId;
   document.body.dataset.view = view;
   if (view === "settings") { showCat(""); openSettings(); loadAccounts(); loadMcp(); }
@@ -754,8 +755,26 @@ function openPage(view, deviceId = null) {
   const pane = view === "settings" ? $("settings") : $("devices");
   pane.scrollTop = 0;
   enter(pane.firstElementChild, "forward");
+  markCurrent();
 }
-function closePage() { document.body.dataset.view = "chat"; opened = null; setMenu(true); scrollDown(true); }
+function closePage() {
+  document.body.dataset.view = "chat"; opened = null; setMenu(true); scrollDown(true);
+  if (docked.matches) for (const id of ["top", "log", "dock"]) enter($(id), "back"); // no menu slides in: the conversation comes back from the left
+}
+// A computer (1024px and wider, as in index.html): the menu stays at the left as a sidebar, never over
+// the page, so there is nothing to open, drag or make inert; it shows which page is open beside it.
+const docked = matchMedia("(min-width: 1024px)");
+function markCurrent() {
+  const view = page(), mark = (n, on) => (on ? n.setAttribute("aria-current", "page") : n.removeAttribute("aria-current"));
+  mark($("open-settings"), view === "settings");
+  mark($("add-device"), view === "add");
+  for (const r of $("menu-devices").querySelectorAll("button.device")) mark(r, view === "device" && r.dataset.id === opened);
+}
+const backWord = () => (docked.matches ? "대화" : "메뉴"); // where back goes: the menu, or beside it the conversation
+docked.addEventListener("change", () => {
+  setMenu(false, false);
+  for (const n of document.querySelectorAll(".back-to")) n.textContent = backWord();
+});
 
 // The menu. It follows the finger from the left edge and from itself, and opens or closes on letting go
 // by how far and how fast it went. While it is open the rest of the app is inert: Tab stays in it,
@@ -763,15 +782,19 @@ function closePage() { document.body.dataset.view = "chat"; opened = null; setMe
 let menuOpen = false;
 const menu = $("menu"), scrim = $("scrim");
 function setMenu(open, focus = true) {
-  menuOpen = open;
-  document.body.classList.toggle("menu", open);
+  const side = docked.matches;
+  menuOpen = open && !side;
+  document.body.classList.toggle("menu", menuOpen);
   menu.style.transform = ""; scrim.style.opacity = "";
-  menu.inert = !open;
-  for (const id of ["top", "log", "dock", "devices", "settings"]) $(id).inert = open;
-  if (open) { loadDevices(); loadConversations(); if (focus) menu.focus({ preventScroll: true }); } // the menu itself: Tab goes on to its first row
+  menu.inert = !menuOpen && !side;
+  for (const id of ["top", "log", "dock", "devices", "settings"]) $(id).inert = menuOpen;
+  if (menuOpen) { loadDevices(); loadConversations(); if (focus) menu.focus({ preventScroll: true }); } // the menu itself: Tab goes on to its first row
+  else if (side) { loadConversations(); if (open && focus) menu.focus({ preventScroll: true }); }
   else if (focus && page() === "chat") $("open-menu").focus({ preventScroll: true });
+  markCurrent();
 }
 setMenu(false, false);
+for (const n of document.querySelectorAll(".back-to")) n.textContent = backWord();
 $("open-menu").addEventListener("click", () => setMenu(true));
 scrim.addEventListener("click", () => setMenu(false));
 document.addEventListener("keydown", (e) => {
@@ -784,14 +807,14 @@ document.addEventListener("keydown", (e) => {
   if (page() === "settings" && inCat) showCat(open?.dataset.back ?? ""); else closePage();
 });
 let ticks = 0; // the menu and a device's page every 5 seconds; the top bar's 집 every 30
-setInterval(() => { if (document.visibilityState === "visible" && (menuOpen || page() === "device" || ++ticks % 6 === 0)) loadDevices(); }, 5000);
+setInterval(() => { if (document.visibilityState === "visible" && (menuOpen || docked.matches || page() === "device" || ++ticks % 6 === 0)) loadDevices(); }, 5000);
 loadDevices();
 {
   const EDGE = 24; // a swipe that starts this close to the left edge opens the menu
   let drag = null; // { x0, y0, t0, open, width, dx, sideways }
   addEventListener("touchstart", (e) => {
     const t = e.touches[0];
-    if (e.touches.length !== 1 || (!menuOpen && (t.clientX > EDGE || page() !== "chat"))) return;
+    if (e.touches.length !== 1 || docked.matches || (!menuOpen && (t.clientX > EDGE || page() !== "chat"))) return;
     drag = { x0: t.clientX, y0: t.clientY, t0: performance.now(), open: menuOpen, width: menu.offsetWidth, dx: 0, sideways: null };
   }, { passive: true });
   addEventListener("touchmove", (e) => {
@@ -853,7 +876,7 @@ const PIC = {
 const picture = (pic) => el("span", "pic", icon(PIC[pic] ?? PIC.phone));
 function backToMenu() {
   const b = el("button", "back", icon("M15 6l-6 6 6 6"));
-  b.type = "button"; b.append("메뉴");
+  b.type = "button"; b.append(text("span", "back-to", backWord()));
   b.addEventListener("click", closePage);
   return b;
 }
@@ -931,6 +954,7 @@ function renderMenuDevices() {
       const dot = el("span", `dot ${!d.online ? "off" : d.armed ? "ok" : "wait"}`); dot.setAttribute("aria-hidden", "true"); // the words say it
       r.append(dot);
       r.insertAdjacentHTML("beforeend", CHEV);
+      r.dataset.id = d.id;
       r.addEventListener("click", () => openPage("device", d.id));
     } else {
       const allow = text("button", "play allow", "허용");
@@ -942,6 +966,7 @@ function renderMenuDevices() {
   });
   $("menu-devices").replaceChildren(...(!listed ? [el("div", "loading", "기기 목록을 불러오지 못했어요")]
     : rows.length ? rows : [el("div", "loading", "아직 없어요. 기기 추가에서 붙여요")]));
+  markCurrent();
 }
 $("add-device").addEventListener("click", () => openPage("add"));
 $("open-settings").addEventListener("click", () => openPage("settings"));
