@@ -97,7 +97,7 @@ Most are in Korean.
 | [docs/ha.md](docs/ha.md) | Setting up Home Assistant with ha-mcp |
 | [docs/extensions.md](docs/extensions.md) | MCP servers worth adding |
 | [docs/modules.md](docs/modules.md) | What each module does and how a turn flows through them |
-| [DESIGN.md](DESIGN.md) | The visual system (English) |
+| [DESIGN.md](DESIGN.md) | The visual system (English): tokens and rules; every decision in full in [.impeccable/design-full.md](.impeccable/design-full.md) |
 
 ## License
 

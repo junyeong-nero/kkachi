@@ -311,7 +311,7 @@ const features = () => ({
 });
 
 function status(text, cls = "") { $("status").textContent = text; $("status").className = cls; }
-// The connection at the top right (DESIGN.md): ok, wait (its screen needs a tap), no, off (not allowed yet).
+// The connection at the top right (.impeccable/design-full.md): ok, wait (its screen needs a tap), no, off (not allowed yet).
 function conn(level, words) { $("conn").className = `dot ${level}`; $("conn").setAttribute("aria-label", t(words)); $("conn").title = t(words); }
 const armed = () => audio?.state === "running";
 function showReady() {
