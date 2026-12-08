@@ -3,41 +3,56 @@
 // back to a callback on this computer's 127.0.0.1. A phone cannot reach that, so its browser lands on
 // a page that does not load, with the whole answer in its address; the user pastes that address here,
 // and Kkachi opens it on this computer, where Pi is waiting. (Pi also tries to open the page in this
-// computer's own browser: nothing to do there.) One sign-in at a time.
+// computer's own browser: nothing to do there.) A server that lists its tools without a token (Google's)
+// is "already signed in" to `pi mcp login` with no tokens stored: then Kkachi runs Pi's sign-in itself
+// (src/mcp-signin.ts), the same way. One sign-in at a time.
+import { join } from "node:path";
 import { config } from "./config";
+import { readAgentJson } from "./agent-dir";
+import { hasTokens } from "./mcp-signin";
 
 export type McpLogin = { name: string; step: "starting" | "open" | "checking" | "done" | "error"; url?: string; error?: string };
 let login: (McpLogin & { port?: number; proc?: ReturnType<typeof Bun.spawn> }) | null = null;
 const view = (): McpLogin | null => (login ? { name: login.name, step: login.step, url: login.url, error: login.error } : null);
 export const currentMcpLogin = view;
+const SIGN_IN = join(import.meta.dir, "mcp-signin.ts");
 
 export function startMcpLogin(name: string, done: () => void) {
   cancelMcpLogin();
-  const proc = Bun.spawn([config.piBin, "mcp", "login", name, "--timeout", "900"], {
-    env: { ...process.env, PI_CODING_AGENT_DIR: config.agentDir }, stdin: "ignore", stdout: "pipe", stderr: "pipe",
-  });
-  const l = login = { name, step: "starting" as McpLogin["step"], proc };
-  let out = "";
-  (async () => {
-    const reader = (proc.stdout as ReadableStream<Uint8Array>).pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) {
-      const { value, done: end } = await reader.read();
-      if (end) break;
-      out += value;
-      const url = out.match(/https?:\/\/\S+/)?.[0];
-      if (url && !l.url) {
-        l.url = url; l.step = "open";
-        const back = new URL(url).searchParams.get("redirect_uri") ?? "";
-        l.port = Number(new URL(back || "http://x").port) || undefined;
+  const l: NonNullable<typeof login> = { name, step: "starting" };
+  login = l;
+  const serverUrl: string | undefined = readAgentJson("mcp.json").mcpServers?.[name]?.url;
+  const signedIn = () => !serverUrl || hasTokens(config.agentDir, name, serverUrl);
+  const fail = (why: string) => { l.step = "error"; l.error = why.slice(0, 200); };
+  const finish = () => { l.step = "done"; done(); };
+  // One sign-in process: the first address it prints is the page to open, its exit code the outcome.
+  const run = (cmd: string[], ok: () => void) => {
+    const proc = l.proc = Bun.spawn(cmd, {
+      env: { ...process.env, PI_CODING_AGENT_DIR: config.agentDir, KKACHI_PI_BIN: config.piBin }, stdin: "ignore", stdout: "pipe", stderr: "pipe",
+    });
+    let out = "";
+    (async () => {
+      const reader = (proc.stdout as ReadableStream<Uint8Array>).pipeThrough(new TextDecoderStream()).getReader();
+      for (;;) {
+        const { value, done: end } = await reader.read();
+        if (end) break;
+        out += value;
+        const url = out.match(/https?:\/\/\S+/)?.[0];
+        if (url && !l.url) {
+          l.url = url; l.step = "open";
+          const back = new URL(url).searchParams.get("redirect_uri") ?? "";
+          l.port = Number(new URL(back || "http://x").port) || undefined;
+        }
       }
-    }
-  })().catch(() => {});
-  proc.exited.then(async (code) => {
-    if (login !== l) return;
-    const err = (await new Response(proc.stderr as ReadableStream).text()).trim();
-    if (code === 0) { l.step = "done"; done(); }
-    else { l.step = "error"; l.error = (err.split("\n").pop() || "로그인하지 못했어요").slice(0, 200); }
-  });
+    })().catch(() => {});
+    proc.exited.then(async (code) => {
+      if (login !== l) return;
+      const err = (await new Response(proc.stderr as ReadableStream).text()).trim();
+      if (code === 0) ok(); else fail(err.split("\n").pop() || "로그인하지 못했어요");
+    });
+  };
+  run([config.piBin, "mcp", "login", name, "--timeout", "900"], () =>
+    signedIn() ? finish() : run([process.execPath, SIGN_IN, name, "900"], () => (signedIn() ? finish() : fail("로그인했지만 저장된 토큰이 없어요"))));
   return view();
 }
 

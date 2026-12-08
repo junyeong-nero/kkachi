@@ -1269,7 +1269,9 @@ async function loadMcp(fresh = false) {
   if (!r) { for (const id of ["mcp-builtin", "mcp-added"]) $(id).replaceChildren(el("div", "loading", "불러오지 못했어요")); return; }
   mcp = r; renderMcp(); renderSums();
 }
-const toolState = (s) => (!s.enabled ? ["꺼 둠"] : s.state === "connected" ? [t("연결됨. 도구 {n}개", { n: s.tools })] : s.state === "needs-auth" ? ["로그인이 필요해요", true]
+// A sign-in server says signed in (Pi holds its tokens), not only connected: Google's connect without them,
+// and the server then calls that needs-auth (src/mcp-servers.ts).
+const toolState = (s) => (!s.enabled ? ["꺼 둠"] : s.state === "connected" ? [t(s.signedIn ? "로그인됨. 도구 {n}개" : "연결됨. 도구 {n}개", { n: s.tools })] : s.state === "needs-auth" ? ["로그인이 필요해요", true]
   : s.state === "failed" ? [s.error ? t("연결하지 못했어요. {why}", { why: s.error.split("\n")[0].slice(0, 80) }) : "연결하지 못했어요", true] : ["확인하는 중…"]);
 function renderMcp() {
   $("mcp-builtin").replaceChildren(...mcp.builtin.map((s) => {

@@ -1,6 +1,6 @@
 # 확장: 추천 MCP
 
-까치는 MCP 를 붙여서 넓힌다([philosophy.md](philosophy.md) 1번). 이 문서는 붙여 쓸 만한 MCP 서버 목록이다. 아직 직접 써 본 것은 아니고, 저장소 상태(별, 마지막 push)는 2026-11-25 에 확인했다. 써 보고 고장 나면 목록에서 빼고, 잘 되면 그렇게 적는다.
+까치는 MCP 를 붙여서 넓힌다([philosophy.md](philosophy.md) 1번). 이 문서는 붙여 쓸 만한 MCP 서버 목록이다. 직접 써 본 것은 "써 본 것"에 적고 나머지는 아직 써 보지 않았다. 저장소 상태(별, 마지막 push)는 2026-11-25 에 확인했다. 써 보고 고장 나면 목록에서 빼고, 잘 되면 그렇게 적는다.
 
 ## 고르는 기준
 
@@ -16,11 +16,17 @@
 - 직접 추가: 원격 서버는 주소(필요하면 토큰), 로컬 서버는 실행 명령과 환경 변수. 각 프로젝트 README 에 있는 그대로 쓴다. 명령은 까치 서버에서 실행된다.
 - 대화로 붙여 달라고 해도 된다("이 MCP 붙여줘"). 까치가 `pi mcp add` 로 자기 설정(`data/agent/mcp.json`)에 넣고, 그 턴이 끝나면 다음 말부터 그 도구를 쓴다. 사용자의 `~/.pi/agent` 는 건드리지 않는다.
 - 붙인 서버는 켜고 끄거나 지울 수 있고, 연결됐는지와 도구 수가 보인다. 바꾸면 다음 말부터 쓴다.
-- OAuth 로그인이 필요한 서버도 붙인다. 로그인 뒤 돌아오는 곳이 까치 서버의 127.0.0.1 이라 폰 브라우저는 열리지 않는 페이지에서 멈춘다. 그 페이지 주소를 까치 홈에 붙여 넣으면 까치가 서버에서 대신 연다(`src/mcp-login.ts`). 계정의 서비스(Google, Notion, GitHub)도 이렇게 붙는다. 삼성 SmartThings 공식 서버는 아는 클라이언트(ChatGPT, Claude)만 받아서 붙일 수 없다. SmartThings 기기는 Home Assistant 에 붙여서 쓴다.
+- OAuth 로그인이 필요한 서버도 붙인다. 로그인 뒤 돌아오는 곳이 까치 서버의 127.0.0.1 이라 폰 브라우저는 열리지 않는 페이지에서 멈춘다. 그 페이지 주소를 까치 홈에 붙여 넣으면 까치가 서버에서 대신 연다(`src/mcp-login.ts`). 계정의 서비스(Google, Notion, GitHub)도 이렇게 붙는다.
+- 로그인은 `pi mcp login` 이 한다. 다만 Pi 1.7.0 의 로그인은 먼저 연결해 보고 되면 "이미 로그인됨"으로 끝나는데, Google 서버는 토큰 없이도 연결과 도구 목록에 답하고 도구를 부를 때만 401 을 준다. 그래서 토큰 없이 "완료"가 됐다. 이제 `pi mcp login` 이 끝났는데 Pi 에 그 서버의 토큰(`data/agent/mcp-auth.json`)이 없으면, 까치가 Pi 의 로그인 함수를 직접 돌린다(`src/mcp-signin.ts`). Pi 에 그런 명령이 없어서 설치된 Pi 의 내부 모듈(`dist/extensions/mcp/oauth.js`)을 찾아 쓰고, Pi 가 바뀌어 못 찾으면 그렇다고 알린다. 로그인 페이지를 여는 것부터 폰에서 주소를 붙여 넣는 것까지 똑같다. Notion 처럼 토큰 없이는 연결되지 않는 서버는 그대로 `pi mcp login` 으로 끝난다.
+- 로그인하는 서버는 연결됐는지보다 로그인했는지(Pi 에 토큰이 있는지)를 보인다. 토큰이 없으면 연결돼도 "로그인이 필요해요"와 로그인 버튼이 나온다. 삼성 SmartThings 공식 서버는 아는 클라이언트(ChatGPT, Claude)만 받아서 붙일 수 없다. SmartThings 기기는 Home Assistant 에 붙여서 쓴다.
 
 `kkachi.mcp.json` 은 까치 자신의 서비스(기기, 기억)가 붙는 자리다. 여기 넣은 서버는 늘 켜져 있고 설정에서 끌 수 없다.
 
 붙인 서버는 까치 홈 대화와 기기에서 똑같이 쓴다. 기기에는 방에 있는 누구나 말할 수 있으니, 멀리 닿는 서버(메일, 저장소, 브라우저)를 붙였다면 손님이 오는 곳의 기기는 음성을 닫아 둔다.
+
+## 써 본 것
+
+- Google 공식 MCP(미리보기): 캘린더(`calendarmcp.googleapis.com`), Gmail(`gmailmcp.googleapis.com`), 드라이브(`drivemcp.googleapis.com`). 2026-12-08 에 셋 다 로그인하고 도구를 불러 되는 것을 확인했다. 계정에서 각자 로그인하고, Google 이 서버마다 적어 둔 범위만 묻는다. 캘린더 `calendar.calendarlist.readonly calendar.events.freebusy calendar.events.readonly calendar.events`, Gmail `gmail.readonly gmail.compose gmail.modify`, 드라이브 `drive.readonly drive.file`(모두 `https://www.googleapis.com/auth/` 아래). `gmail.modify` 가 있으면 까치가 메일을 보내고 휴지통에 버릴 수 있다. Gmail 을 붙였다면 손님이 오는 곳의 기기는 음성을 닫아 둔다.
 
 ## 조명
 
