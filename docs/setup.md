@@ -70,20 +70,21 @@ All settings are environment variables in `.env.local` (see `src/config.ts`), fo
 - Take or pick up to four photos and ask about them. They go to the model only; the memory repo records only that there were photos.
 - It can search the web, use the MCP tools added in Settings › Tools, and work on code in other repos.
 
-### Kkachi Home's menu
+### Kkachi Home
 
 The interface is in English and Korean: Settings › Appearance › Language. The language also sets dictation's language and what devices say.
 
-The conversation is the screen. Everything else is in a menu that slides in from the left: tap the button at the top left, or swipe in from the left edge.
+It opens on Home. At its top is a box to ask Kkachi something new (type, dictate or add photos; it always starts a new conversation), with the conversation going on and your earlier ones under it. Below them are widgets, arranged as on an iPhone: hold one to change its size, choose what it shows, or edit Home to move, remove and add them. The clock, the weather, your calendar (from an iCal address), your devices, your notes and the projects going on are there to start with; a memo, the notes not yet filed and pinned notes can be added. Pull Home down to refresh it. On a wide screen the widgets go six across, with the ask box and your conversations side by side above them.
 
-At its top are two tabs.
+The tabs at the bottom (a rail at the left on a computer) are Home, Chats, Devices and Notes.
 
 - Chats: New chat, and under it your earlier conversations. Tap one to go back to it and carry on. The conversation going on is shown again when you reopen the app.
 - Devices: your spare phones and tablets. Open one to see what is happening in that room now (how loud it is, when it last moved, how it lies, where it is; a photo when you ask) and to choose what Kkachi may use there: its voice, speaker, lamp, camera, sound level, motion sensors and location. Add a device shows how to add one, with the address to copy. Waiting devices are allowed here. What is said to a device joins this conversation: that device answers aloud, it shows here too, and Kkachi has the same tools as here, your own MCP servers included.
+- Notes: your memory repo, as a list by shelf with a search, by topic and tag, or as a graph of how the notes link. Open a note to read it with the notes linked to it, chat with Kkachi about it, or pin it to Home. Write a memo saves it straight to the inbox, for the librarian to file.
 
-Settings, at the bottom, is in five parts: Accounts (the model accounts, a Groq key, and your services: Google, Notion, GitHub), Appearance (language, light or dark, text size, showing thinking and tools), Voice (read-aloud, where the voice and dictation are made, tidying transcripts), Model (model and thinking) and Tools (its own servers, the ones you added, and suggestions to add).
+Settings, from the gear on Home, is in seven parts: Accounts (the model accounts, a Groq key, and your services: Google, Notion, GitHub), Appearance (language, light or dark, the theme, Liquid Glass, text size, showing thinking and tools), Voice (read-aloud, where the voice and dictation are made, tidying transcripts), Model (model and thinking), Notes (pushing to GitHub), Widgets (the weather's place and the calendar's address) and Tools (its own servers, the ones you added, and suggestions to add).
 
-The top bar shows whether home answers (Home: 2 on); tap it to see the devices.
+In a conversation, the composer shows whether home answers (Home: 2 on); tap it to see the devices.
 
 ### Spare devices
 

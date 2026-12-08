@@ -1,0 +1,124 @@
+/* Kkachi Home's design tokens (DESIGN.md), in one place. Each colour is light-dark(light, dark): which one
+   shows follows color-scheme, the phone's setting, or 외형's 화면 when chosen there (data-theme). The browser's
+   own controls (radios, scrollbars) follow it too. The colours come from the theme (설정 › 외형 › 테마, below);
+   tests/tokens.test.ts checks every pair the app shows words or icons on, in every theme both ways and on
+   the glass, and that the device page (services/devices/device.html, dark only, kept apart to run on its
+   own) mixes the same dark colours. */
+:root {
+  color-scheme: light dark;
+  --ok: light-dark(oklch(0.62 0.16 150), oklch(0.76 0.16 150)); /* the green light: it can be used */
+  --shadow: 0 1px 2px light-dark(oklch(0.2 0.02 250 / .12), transparent); /* dark mode: lightness steps, no shadow */
+  --scrim: light-dark(oklch(0.15 0.01 250 / .36), oklch(0.05 0 0 / .55));
+  /* the note graph's shelves (notes.js), and only there: low chroma, one categorical set */
+  --shelf-projects: oklch(0.62 0.15 45); --shelf-areas: oklch(0.6 0.09 192); --shelf-resources: oklch(0.58 0.11 290);
+  --shelf-inbox: oklch(0.62 0.11 245); --shelf-archive: oklch(0.68 0.01 250);
+
+  --scale: 1; /* text size setting (per device): body font size / 16px */
+  --t-sm: calc(13px * var(--scale)); --t-base: calc(16px * var(--scale));
+  --t-md: calc(19px * var(--scale)); --t-lg: calc(23px * var(--scale));   /* ratio 1.2 */
+  --r-sm: 8px; --r-md: 14px; --r-pill: 999px;
+  --column: 760px; /* every screen's column on a tablet or a computer: 홈, the pages and the conversation (index.html) */
+  --column-wide: 1146px; /* 홈 on a wide screen: six cells as large as the column's four (6 × 181 + 5 × 12) */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-fast: 120ms; --dur: 200ms;
+}
+
+/* A theme is three colours each way, as a Codex theme is: the page (bg), the words (ink) and the accent, light
+   (--l-*) and dark (--d-*). Everything else is mixed from them here, on the page and on each theme's sample
+   in 외형 (data-look). A theme may also keep its muted words nearer the ink (--l-mute, --d-mute: how much
+   ink), have its own red (--l-danger, --d-danger), and its own fonts (--look-font for everything, --look-prose
+   for titles, Kkachi's replies and the notes). What a theme does not set is unset here, not taken from the
+   page's theme around a sample. */
+:root, [data-look] {
+  --l-mute: initial; --d-mute: initial; --l-danger: initial; --d-danger: initial; --look-font: initial; --look-prose: initial;
+  --bg: light-dark(var(--l-bg), var(--d-bg));
+  --text: light-dark(var(--l-ink), var(--d-ink));
+  --surface: light-dark(color-mix(in oklab, var(--l-bg), var(--l-ink) 4%), color-mix(in oklab, var(--d-bg), var(--d-ink) 6.5%));
+  --line: light-dark(color-mix(in oklab, var(--l-bg), var(--l-ink) 11%), color-mix(in oklab, var(--d-bg), var(--d-ink) 16%));
+  --muted: light-dark(color-mix(in oklab, var(--l-ink) var(--l-mute, 66%), var(--l-bg)), color-mix(in oklab, var(--d-ink) var(--d-mute, 70%), var(--d-bg)));
+  --raised: light-dark(color-mix(in oklab, var(--l-bg), white 70%), color-mix(in oklab, var(--d-bg), var(--d-ink) 20%)); /* the chosen part of a segmented control: above its track */
+  --accent: light-dark(var(--l-accent), var(--d-accent));
+  --accent-soft: light-dark(color-mix(in oklab, var(--l-bg), var(--l-accent) 9%), color-mix(in oklab, var(--d-bg), var(--d-accent) 16%));
+  --accent-ring: light-dark(color-mix(in oklab, var(--l-accent) 35%, transparent), color-mix(in oklab, var(--d-accent) 40%, transparent));
+  --accent-ink: light-dark(var(--l-bg), var(--d-bg)); /* icons and words on the accent */
+  --danger: light-dark(var(--l-danger, oklch(0.52 0.2 25)), var(--d-danger, oklch(0.74 0.15 22))); /* red, apart from any accent */
+  --button: var(--text);
+  --button-ink: light-dark(var(--l-bg), var(--d-bg)); /* words on a button, and on what is filled with the ink */
+  --font: var(--look-font, "SUIT Variable", "Apple SD Gothic Neo", sans-serif);
+  --font-prose: var(--look-prose, var(--font));
+}
+
+/* The themes, in 외형's order (settings.ts LOOKS, app.js LOOK_NAME). 까치 first: near-white and near-black with
+   a faint cool tint, and 홍시, the persimmon left on the tree for the magpie (까치밥). The others after the
+   apps and editor themes they are named for, their accents darkened (light) or lightened (dark) where the
+   original is too faint for words, and fonts where the look depends on them. */
+:root, [data-look=kkachi] {
+  --l-bg: oklch(0.992 0.002 240); --l-ink: oklch(0.22 0.012 250); --l-accent: oklch(0.535 0.165 42);
+  --d-bg: oklch(0.185 0.006 250); --d-ink: oklch(0.94 0.005 250); --d-accent: oklch(0.74 0.14 50);
+}
+[data-look=claude] { /* ivory and slate, the clay of its mark; a serif for reading, as Claude's replies are */
+  --l-bg: #faf9f5; --l-ink: #141413; --l-accent: #a94d29;
+  --d-bg: #262624; --d-ink: #faf9f5; --d-accent: #ee8a69;
+  --look-prose: "Noto Serif KR", ui-serif, Georgia, serif;
+}
+[data-look=codex] { /* the Codex app's own theme: white and #181818, its blue; the system's font */
+  --l-bg: #ffffff; --l-ink: #1a1c1f; --l-accent: #0469d3;
+  --d-bg: #181818; --d-ink: #ffffff; --d-accent: #339cff;
+  --look-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+[data-look=linear] {
+  --l-bg: #fcfcfd; --l-ink: #1b1d22; --l-accent: #5460c8;
+  --d-bg: #0f1011; --d-ink: #f7f8f8; --d-accent: #8a91ee;
+  --look-font: "Inter Variable", Inter, ui-sans-serif, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+[data-look=notion] {
+  --l-bg: #ffffff; --l-ink: #37352f; --l-accent: #1c6dbd; --l-mute: 70%;
+  --d-bg: #191919; --d-ink: #d4d4d4; --d-accent: #529cca;
+  --look-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+[data-look=github] {
+  --l-bg: #ffffff; --l-ink: #1f2328; --l-accent: #0466d7;
+  --d-bg: #0d1117; --d-ink: #e6edf3; --d-accent: #4493f8;
+  --look-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+[data-look=catppuccin] { /* Latte and Mocha, mauve */
+  --l-bg: #eff1f5; --l-ink: #4c4f69; --l-accent: #812fe7; --l-mute: 88%;
+  --d-bg: #1e1e2e; --d-ink: #cdd6f4; --d-accent: #cba6f7; --d-mute: 71%;
+}
+[data-look=dracula] { /* Alucard and Dracula, purple */
+  --l-bg: #fffbeb; --l-ink: #1f1f1f; --l-accent: #644ac9;
+  --d-bg: #282a36; --d-ink: #f8f8f2; --d-accent: #c096fc; --d-danger: #ff8684;
+}
+[data-look=tokyo-night] { /* Day and Night, blue */
+  --l-bg: #e1e2e7; --l-ink: #343b58; --l-accent: #2858a9; --l-mute: 80%; --l-danger: #b8001c;
+  --d-bg: #1a1b26; --d-ink: #c0caf5; --d-accent: #7aa2f7; --d-mute: 73%;
+}
+[data-look=nord] { /* Snow Storm and Polar Night, Frost */
+  --l-bg: #eceff4; --l-ink: #2e3440; --l-accent: #46648c; --l-mute: 73%;
+  --d-bg: #2e3440; --d-ink: #eceff4; --d-accent: #88c0d0; --d-mute: 72%; --d-danger: #ff9a98;
+}
+[data-look=solarized] { /* base3 and base03, blue; the words a step darker (light) and lighter (dark) than Solarized's own */
+  --l-bg: #fdf6e3; --l-ink: #073642; --l-accent: #186ba4; --l-mute: 70%;
+  --d-bg: #002b36; --d-ink: #eee8d5; --d-accent: #53ace8;
+}
+[data-look=gruvbox] { /* light and dark, orange */
+  --l-bg: #fbf1c7; --l-ink: #3c3836; --l-accent: #af3a03; --l-mute: 75%;
+  --d-bg: #282828; --d-ink: #ebdbb2; --d-accent: #ff831e; --d-mute: 72%;
+}
+
+/* 리퀴드 글래스 (외형, on this device; data-glass on the page, and on a theme's preview in 테마 고르기): what
+   lies on the page is frosted glass (bg and surface see through, their edges lit), and the page is the wall
+   behind it, lit by a glow of the accent. The words stay on the theme's ink; the test reads them on the glass
+   over the glow at its strongest (--glow). */
+[data-glass] {
+  --wall: light-dark(var(--l-bg), var(--d-bg));
+  --glow: light-dark(color-mix(in oklab, var(--l-accent) 10%, transparent), color-mix(in oklab, var(--d-accent) 12%, transparent));
+  --bg: light-dark(color-mix(in oklab, white 70%, transparent), color-mix(in oklab, color-mix(in oklab, var(--d-bg), var(--d-ink) 14%) 45%, transparent));
+  --surface: light-dark(color-mix(in oklab, white 55%, transparent), color-mix(in oklab, color-mix(in oklab, var(--d-bg), var(--d-ink) 10%) 45%, transparent));
+  --line: light-dark(color-mix(in oklab, var(--l-ink) 12%, transparent), color-mix(in oklab, var(--d-ink) 16%, transparent));
+  --edge: light-dark(oklch(1 0 0 / .75), oklch(1 0 0 / .14)); /* the lit top edge of a pane of glass */
+}
+
+/* 외형's 화면: light or dark on this device, whatever the phone says */
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }

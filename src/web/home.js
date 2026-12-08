@@ -1,0 +1,991 @@
+// Kkachi Home's 홈 (.impeccable/design-full.md, 홈): the first screen, loaded after app.js and using its
+// helpers. First what matters most and cannot be moved: a box that starts a new conversation (typed,
+// spoken, with photos), kept at the top while 홈 scrolls, and the conversation going on and the earlier
+// ones (apart from starting one). Then widgets on a grid, as on an iPhone's home screen: two cells across on a phone, three or four
+// as the grid is wider (an iPad, a computer; index.html);
+// a widget is small (one cell), wide (two across) or large (two by two). Which ones, their sizes and their
+// order are kept on this device. One held down (or right-clicked) lifts with a menu: its sizes, 위젯 편집
+// (its size and how it lays out what it shows), 홈 편집, 위젯 제거. How everything looks is the theme's (외형). In 홈 편집 (or with the edit button) they shake: dragged
+// to move, tapped to edit, − takes one off, the corner button changes its size, + opens 위젯 추가.
+"use strict";
+
+const SIZES = { small: "작게", wide: "넓게", large: "크게" };
+const ICONS = {
+  clock: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2",
+  weather: "M8 3v1.5M3.5 7.5H2M4.8 4.3l1 1M12.5 7.2A4 4 0 0 0 5 9M9 20h8a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8 13a3.5 3.5 0 0 0 1 7z",
+  calendar: "M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4",
+  chat: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+  memo: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  devices: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
+  notes: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
+  projects: "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+  inbox: "M4 13l3-8h10l3 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h5l1 3h4l1-3h5",
+  place: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z",
+};
+// ---- the widgets (docs/widgets.md): each is one registerWidget({...}); the built-in ones are below, others
+// in widgets/*.js, loaded after this file and before 홈 is drawn.
+//   id, name and note (위젯 추가), icon (its label's path), sizes (the first is the default),
+//   needs: shared data it shows (keys of SOURCES), read once for all the widgets that need it,
+//   load(config): data of its own, read for each placed one (dash.items[its id]),
+//   multi: more than one on 홈, each with its config; add: { label, go } in 위젯 추가 when adding needs a choice,
+//   render(size, item) → { key (redrawn when it changes), body, open (a tap), cls },
+//   options: { key: { name, choices: { value: words }, sizes } }: how it lays out what it shows, chosen in 위젯 편집
+//     at the sizes listed (all when none are), kept in item.config (the first choice is the default),
+//   settings() → what it needs set, as a part of 설정 › 위젯.
+const WIDGETS = {};
+function registerWidget(w) { WIDGETS[w.id] = w; }
+const SOURCES = { notes: ["/api/notes", (r) => r?.notes ?? null], weather: ["/api/weather", (r) => r], calendar: ["/api/calendar", (r) => r] };
+const DEFAULT_DASH = [["clock", "small"], ["weather", "small"], ["calendar", "wide"], ["devices", "small"], ["notes", "small"], ["projects", "wide"]];
+
+// 홈's widgets in order, each { id (this one), type, size, config }, kept on this device. The older form,
+// [type, size], is read as it was; a type no longer known is left out.
+function dashLayout() {
+  try {
+    const l = JSON.parse(localStorage.getItem("kkachi.dash"));
+    if (Array.isArray(l)) {
+      const items = l.map((x) => (Array.isArray(x) ? { id: x[0], type: x[0], size: x[1] } : x));
+      return items.filter((x, i) => WIDGETS[x.type]?.sizes.includes(x.size) && items.findIndex((y) => y.id === x.id) === i);
+    }
+  } catch {}
+  return DEFAULT_DASH.map(([type, size]) => ({ id: type, type, size }));
+}
+const saveDash = (l) => localStorage.setItem("kkachi.dash", JSON.stringify(l));
+// What a placed widget has chosen for one of its options (item.config), or the first choice.
+function optionOf(item, key) {
+  const choices = Object.keys(WIDGETS[item.type].options?.[key]?.choices ?? {});
+  return choices.includes(item.config?.[key]) ? item.config[key] : choices[0];
+}
+function addToDash(item) { saveDash([item, ...dashLayout().filter((x) => x.id !== item.id)]); drawDash(); loadDash(); }
+// One placed widget changed (its size or options), and drawn again where it is.
+function changeItem(id, change) {
+  let item = null;
+  saveDash(dashLayout().map((x) => (x.id === id ? (item = change(x)) : x)));
+  const old = $("dash-grid")?.querySelector(`:scope > .w[data-id="${CSS.escape(id)}"]`);
+  if (old && item) { const n = tile(item); old.replaceWith(n); fillTile(n); }
+  return item;
+}
+function removeItem(id) {
+  saveDash(dashLayout().filter((x) => x.id !== id));
+  $("dash-grid")?.querySelector(`:scope > .w[data-id="${CSS.escape(id)}"]`)?.remove();
+}
+
+// What the widgets show: undefined while loading, null when it could not be read. items: each placed
+// widget's own data, by its id.
+const dash = { notes: undefined, chats: undefined, weather: undefined, calendar: undefined, items: {} };
+let dashEditing = false, dashLoaded = 0, swallowClick = false;
+
+function showDash() {
+  tab = "home"; opened = null; document.body.dataset.view = "home";
+  if (!$("dash-grid")) drawDash();
+  loadDash(); fillDash(); markCurrent();
+}
+
+// fresh: 홈 pulled down to refresh, so the server reads anew what is more than a minute old (the weather, the
+// calendar). Settles when everything has been read.
+async function loadDash(fresh = false) {
+  const items = dashLayout(), needs = new Set(items.flatMap((x) => WIDGETS[x.type].needs ?? []));
+  const get = (url) => fetch(fresh ? `${url}${url.includes("?") ? "&" : "?"}fresh=1` : url).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  dashLoaded = Date.now();
+  const jobs = [get("/api/conversations").then((r) => (dash.chats = r))]; // the top of 홈
+  for (const name of needs) { const [url, pick] = SOURCES[name]; jobs.push(get(url).then((r) => (dash[name] = pick(r)))); }
+  for (const x of items) { const w = WIDGETS[x.type]; if (w.load) jobs.push(w.load(x.config ?? {}).catch(() => null).then((d) => (dash.items[x.id] = d))); }
+  for (const j of jobs) j.then(() => { fillDash(); if (page() === "weather") renderWeatherPage(); if (page() === "calendar") renderCalendarPage(); });
+  return Promise.allSettled(jobs);
+}
+
+// ---- 당겨서 새로고침: 홈 pulled down from its top by a finger, as on an iPhone. The page follows the finger with
+// growing resistance, and above it a spinner's ticks come in one by one, clockwise from the top; past the point
+// where letting go refreshes, the spinner swells a little (and a phone that can ticks). Let go there and the
+// page springs back to rest just below the spinner, which turns while 홈 is read again (the weather and the
+// calendar asked for anew); then it shrinks away and the page springs home. Let go before, and it just springs
+// home. Not while the widgets shake, with the keyboard up or over a sheet.
+const PTR_AT = 64, PTR_REST = 52, PTR_MAX = 128; // letting go past PTR_AT refreshes; it rests at PTR_REST; it goes no further than PTR_MAX
+const ptrSpinner = el("div", "ptr", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">${Array.from({ length: 12 }, (_, i) =>
+  `<line x1="12" y1="2.6" x2="12" y2="6.8" transform="rotate(${i * 30} 12 12)" style="--i: ${i}; --o: ${(1 - ((12 - i) % 12) * 0.07).toFixed(2)}"/>`).join("")}</svg>`);
+const ptrSaid = el("span", "sr-only");
+ptrSpinner.setAttribute("aria-hidden", "true"); ptrSaid.setAttribute("aria-live", "polite");
+$("dash").prepend(ptrSpinner, ptrSaid);
+const ptr = { state: "idle", x: 0, y: 0, pull: 0, past: false }; // idle, ready (touched at the top), pulling, refreshing
+const rubber = (d) => PTR_MAX * (1 - Math.exp(-d / (PTR_MAX * 1.35))); // the further, the harder
+function pullTo(y, settle = false) {
+  ptr.pull = y;
+  const body = $("dash-body"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const move = !settle ? "none" : still ? "transform 1ms" : y ? "transform 520ms cubic-bezier(.3, 1.3, .5, 1)" : "transform 460ms cubic-bezier(.32, .72, 0, 1)";
+  for (const n of [body, ptrSpinner]) n.style.transition = move;
+  body.style.transform = y ? `translateY(${y}px)` : "";
+  ptrSpinner.style.transform = `translateY(${Math.max(0, y / 2 - 15)}px)`; // in the middle of the gap
+  ptrSpinner.style.setProperty("--p", Math.min(1, y / PTR_AT).toFixed(3));
+  const past = y >= PTR_AT;
+  if (settle || past === ptr.past) return;
+  ptr.past = past;
+  if (!past) return;
+  navigator.vibrate?.(8);
+  if (!still) ptrSpinner.firstChild.animate([{ scale: 1 }, { scale: 1.24, offset: 0.4 }, { scale: 1 }], { duration: 360, easing: "cubic-bezier(.3, 1.5, .5, 1)" });
+}
+async function refreshDash() {
+  ptr.state = "refreshing";
+  pullTo(PTR_REST, true);
+  ptrSpinner.classList.add("spin");
+  const started = performance.now();
+  await Promise.allSettled([loadDash(true), loadDevices()]);
+  await new Promise((done) => setTimeout(done, Math.max(0, 700 - (performance.now() - started)))); // seen turning, not flashed
+  const failed = dash.chats === null; // the server did not answer
+  ptrSpinner.classList.add("done");
+  pullTo(0, true);
+  ptrSaid.textContent = t(failed ? "새로고침하지 못했어요" : "홈을 새로 불러왔어요");
+  if (failed) toast("새로고침하지 못했어요");
+  setTimeout(() => { ptrSpinner.classList.remove("spin", "done"); ptr.state = "idle"; }, 480);
+}
+{
+  const pane = $("dash");
+  pane.addEventListener("touchstart", (e) => {
+    if (ptr.state !== "idle" || dashEditing || e.touches.length !== 1 || pane.scrollTop > 0 || document.body.classList.contains("kb") || document.querySelector("dialog[open]")) return;
+    ptr.state = "ready"; ptr.x = e.touches[0].clientX; ptr.y = e.touches[0].clientY;
+  }, { passive: true });
+  pane.addEventListener("touchmove", (e) => {
+    const touch = e.touches[0];
+    if (ptr.state === "ready") { // decided at the first move: the browser scrolls if that one is not stopped
+      const dx = touch.clientX - ptr.x, dy = touch.clientY - ptr.y;
+      if (dy <= 0 || Math.abs(dx) > dy || pane.scrollTop > 0) { ptr.state = "idle"; return; } // a scroll, or sideways
+      ptr.state = "pulling"; ptr.past = false;
+    }
+    if (ptr.state !== "pulling") return;
+    e.preventDefault(); // drawn down, not scrolled (nor bounced)
+    pullTo(rubber(Math.max(0, touch.clientY - ptr.y)));
+  }, { passive: false });
+  const letGo = (e) => {
+    if (ptr.state === "ready") ptr.state = "idle";
+    if (ptr.state !== "pulling") return;
+    if (ptr.pull >= PTR_AT && e.type === "touchend") { refreshDash(); return; }
+    ptr.state = "idle";
+    pullTo(0, true);
+  };
+  pane.addEventListener("touchend", letGo);
+  pane.addEventListener("touchcancel", letGo);
+}
+
+// ---- drawing: the bar over the grid, the grid, and each widget's content ----
+function drawDash() {
+  const grid = el("div", "dash-grid");
+  grid.id = "dash-grid";
+  for (const item of dashLayout()) grid.append(tile(item));
+  const fit = el("div", "dash-fit");
+  fit.append(grid);
+  // the top: the ask box and the conversations, one over the other; side by side on a wide screen (index.html)
+  const resume = el("div", "group resume"), dock = el("div", "ask-dock"), top = el("div", "dash-top");
+  resume.id = "dash-resume";
+  dock.append(askBox ??= makeAskBox());
+  top.append(dock, resume);
+  $("dash-body").replaceChildren(el("div", "main-top"), top, fit);
+  drawDashTop();
+  fillDash();
+}
+
+// ---- the top of 홈: a new conversation, the one going on ----
+let askBox = null, topDrawn = "";
+const MIC_PATH = "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3";
+const EDIT_PATH = "M12 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6M17 3l4 4-8 8H9v-4z"; // a square and a pen: 홈 편집
+const GEAR_PATH = "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z";
+const PHOTO_PATH = "M4 8h3l2-3h6l2 3h3v11H4zM12 9.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z";
+function makeAskBox() {
+  const form = el("form", "ask"), area = el("textarea"), tools = el("div", "ask-tools");
+  // photos, as in the conversation's text box: picked or taken, waiting above the words until sent
+  const photos = [], shelf = el("div", "ask-photos");
+  const pick = el("label", "ask-photo", `<input type="file" accept="image/*" multiple>${icon(PHOTO_PATH)}`);
+  pick.setAttribute("aria-label", t("사진 첨부: 찍거나 골라서 물어보세요"));
+  const showPhotos = () => { shelf.replaceChildren(...photoThumbs(photos, showPhotos)); grow(); };
+  pick.querySelector("input").addEventListener("change", async (e) => { await takePhotos(e.target, photos); showPhotos(); });
+  area.rows = 1; area.placeholder = t("까치에게 새로 물어보기"); area.setAttribute("aria-label", t("새 대화로 물어보기")); area.enterKeyHint = "send";
+  const speak = el("button", "ask-mic", icon(MIC_PATH)), go = el("button", "ask-send", icon("M12 19V5M5 12l7-7 7 7"));
+  speak.type = "button"; speak.setAttribute("aria-label", t("말로 새 대화 시작"));
+  go.type = "submit"; go.setAttribute("aria-label", t("새 대화로 보내기")); go.disabled = true;
+  const grow = () => { area.style.height = "auto"; area.style.height = `${Math.min(area.scrollHeight, 168)}px`; go.disabled = !area.value.trim() && !photos.length; };
+  area.addEventListener("input", grow);
+  area.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const words = area.value.trim();
+    if ((!words && !photos.length) || go.disabled) return;
+    if (readAloud()) audioOut(); // this tap is the gesture iOS needs before the reply is read aloud
+    go.disabled = true;
+    if (await freshConversation()) {
+      const images = photos.splice(0);
+      area.value = ""; showPhotos(); area.blur(); showChat(); ready(); sendMessage(words, images);
+    } else go.disabled = false;
+  });
+  // Spoken: the mic opens now, in this tap (iOS wants it), and the new conversation opens around it; what
+  // is heard lands in its text box to check before sending, as in the conversation.
+  speak.addEventListener("pointerdown", async (e) => {
+    e.preventDefault();
+    const typed = area.value.trim();
+    startRecording();
+    if (!(await freshConversation())) return;
+    if (typed) { addToDraft(typed); area.value = ""; }
+    if (photos.length) { attached.push(...photos.splice(0)); renderAttachments(); }
+    showPhotos();
+    showChat();
+  });
+  speak.addEventListener("contextmenu", (e) => e.preventDefault());
+  tools.append(pick, speak, go);
+  form.append(shelf, area, tools);
+  return form;
+}
+const chev = () => el("span", "chev", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
+function navRow(path, name, sub, go) {
+  const b = el("button", "device item nav", '<span><span class="name"></span><span class="sub"></span></span>');
+  b.type = "button";
+  b.querySelector(".name").textContent = name;
+  b.querySelector(".sub").textContent = sub;
+  b.prepend(el("span", "pic", icon(path)));
+  b.append(chev());
+  b.addEventListener("click", go);
+  return b;
+}
+function fillTop() {
+  const c = dash.chats;
+  const key = JSON.stringify([c, LANG]);
+  if (key === topDrawn) return;
+  topDrawn = key;
+  // the conversation going on, and the earlier ones: never the same tap as starting one
+  const rows = [];
+  const now = c?.list.find((x) => x.id === c.current);
+  if (now) rows.push(navRow(ICONS.chat, now.title, t("이어서 말하기 · {when}", { when: clock(now.t) }), () => showChat()));
+  if (c?.list.length) rows.push(navRow("M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2", t("지난 대화"), t("{n}개", { n: c.list.length }), () => showTab("chats")));
+  $("dash-resume").replaceChildren(...rows);
+  $("dash-resume").hidden = !rows.length;
+}
+function drawDashTop() {
+  const top = $("dash-body").querySelector(".main-top");
+  if (dashEditing) top.replaceChildren(iconButton("M12 5v14M5 12h14", "위젯 추가", openGallery), text("h1", "", "홈"), button("완료", () => editDash(false), "play primary"));
+  else top.replaceChildren(text("h1", "", "홈"), iconButton(EDIT_PATH, "홈 편집", () => editDash(true)), iconButton(GEAR_PATH, "설정", () => openPage("settings")));
+}
+function editDash(on) {
+  dashEditing = on;
+  $("dash").classList.toggle("editing", on);
+  drawDashTop();
+}
+// Tapping between the widgets while they shake ends it, as on an iPhone. The click that ends a hold is not a tap.
+$("dash").addEventListener("pointerdown", () => (swallowClick = false), true);
+$("dash").addEventListener("click", (e) => {
+  if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); return; }
+  if (dashEditing && !e.target.closest(".w, .main-top")) editDash(false);
+}, true);
+
+// A placed widget (or its preview in 위젯 추가): the item it shows is kept on the element.
+function tile(item, preview = false) {
+  const { id, type, size } = item, w = el("section", `w w-${size}`), name = t(WIDGETS[type].name);
+  w.item = item; w.dataset.id = id; w.dataset.type = type; w.dataset.size = size;
+  w.setAttribute("aria-label", name);
+  w.append(el("div", "w-in"));
+  if (preview) return w;
+  const remove = el("button", "w-remove", `<i>${icon("M6 12h12")}</i>`);
+  remove.type = "button"; remove.setAttribute("aria-label", t("{name} 빼기", { name }));
+  remove.addEventListener("click", () => removeItem(id));
+  w.append(remove);
+  const sizes = WIDGETS[type].sizes;
+  if (sizes.length > 1) {
+    const next = sizes[(sizes.indexOf(size) + 1) % sizes.length];
+    const resize = el("button", "w-size", `<i>${icon("M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7")}</i>`);
+    resize.type = "button"; resize.setAttribute("aria-label", t("{name} 크기: {size}. 누르면 {next}", { name, size: t(SIZES[size]), next: t(SIZES[next]) }));
+    resize.addEventListener("click", () => changeItem(id, (x) => ({ ...x, size: next })));
+    w.append(resize);
+  }
+  press(w);
+  return w;
+}
+
+function fillDash() {
+  if (!["home", "widgets"].includes(page()) && !document.querySelector("dialog.looker")) return; // 홈, 위젯 추가, or the previews in 테마 고르기 (looks.js)
+  if ($("dash-resume")) fillTop();
+  for (const w of document.querySelectorAll("#dash-grid > .w, .gallery-item .w, .look-screen .w")) fillTile(w);
+}
+function fillTile(w) {
+  const item = w.item, r = WIDGETS[item.type].render(item.size, item);
+  const size = item.size;
+  const key = JSON.stringify([size, item.config ?? null, r.key]); // what it has chosen to show, too
+  if (w.dataset.key === key) return; // redrawing under a finger loses the tap
+  w.dataset.key = key;
+  const inner = w.querySelector(".w-in");
+  inner.className = r.cls ? `w-in ${r.cls}` : "w-in";
+  inner.replaceChildren(...r.body);
+  if (r.open) { inner.setAttribute("role", "button"); inner.tabIndex = 0; } else { inner.removeAttribute("role"); inner.removeAttribute("tabindex"); }
+  inner.onclick = r.open ? (e) => { if (!dashEditing && !e.target.closest("button, textarea, input, a")) r.open(); } : null;
+  inner.onkeydown = r.open ? (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === inner) { e.preventDefault(); r.open(); } } : null;
+}
+setInterval(() => {
+  if (page() !== "home" || document.visibilityState !== "visible") return;
+  fillDash(); // the clock
+  if (Date.now() - dashLoaded > 10 * 60_000) loadDash(); // weather and calendar are read again on the server's own schedule
+}, 10_000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && page() === "home") { loadDash(); fillDash(); } });
+
+// ---- holding, dragging ----
+function press(w) {
+  let timer = 0, start = null, drag = null, dragged = false;
+  w.addEventListener("pointerdown", (e) => {
+    dragged = false;
+    if (e.button !== 0 || e.target.closest(".w-remove, .w-size") || (!dashEditing && e.target.closest("textarea, input"))) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (!dashEditing) timer = setTimeout(() => { timer = 0; start = null; swallowClick = true; navigator.vibrate?.(10); openHold(w); }, 500);
+  });
+  // while they shake, a tap (not a drag) opens 위젯 편집, as on an iPhone
+  w.addEventListener("click", (e) => { if (dashEditing && !dragged && !e.target.closest("button")) openWidgetEdit(w.item.id); });
+  w.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    if (timer) { if (moved > 8) { clearTimeout(timer); timer = 0; start = null; } return; } // a scroll, not a hold
+    if (dashEditing && !drag && moved > 6) { drag = dragging(w, e, start); dragged = true; }
+    drag?.move(e);
+  });
+  const end = () => { clearTimeout(timer); timer = 0; drag?.drop(); drag = null; start = null; };
+  w.addEventListener("pointerup", end);
+  w.addEventListener("pointercancel", end);
+  w.addEventListener("touchmove", (e) => { if (dashEditing) e.preventDefault(); }, { passive: false }); // while they shake, a finger moves a widget, not the page
+  w.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!dashEditing && !e.target.closest("textarea, input")) { clearTimeout(timer); timer = 0; start = null; openHold(w); } }); // a right click, or a menu key
+}
+
+// ---- held down: the widget lifts over 홈, blurred behind, with a menu as on an iPhone (its sizes, 위젯 편집,
+// 홈 편집, 위젯 제거); 위젯 편집 is a sheet with the widget as it will look, its size and how it lays out what it
+// shows (its options). Both are one <dialog>: the rest is out of reach and Esc closes it. ----
+const SIZE_PATH = { small: "M9 9h6v6H9z", wide: "M3 9h18v6H3z", large: "M6 6h12v12H6z" };
+const INFO_PATH = "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 11v5M12 8v.01";
+const REMOVE_PATH = "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM8 12h8";
+let holder = null;
+function holdLayer(kind, label) {
+  if (!holder) {
+    holder = el("dialog", "hold");
+    let armed = false; // the finger that held the widget lifts over this: not a tap outside
+    holder.addEventListener("pointerdown", (e) => (armed = e.target === holder));
+    holder.addEventListener("click", (e) => { if (armed && e.target === holder) holder.close(); armed = false; });
+    holder.addEventListener("close", () => { // comes a moment later: 위젯 편집 may be open in it again by then
+      if (holder.open) return;
+      holder.replaceChildren();
+      if (holder.back?.isConnected) holder.back.focus({ preventScroll: true });
+    });
+    document.body.append(holder);
+  }
+  if (holder.open) holder.close();
+  holder.className = `hold ${kind}`;
+  holder.setAttribute("aria-label", label);
+  holder.back = document.activeElement;
+  return holder;
+}
+function openHold(w) {
+  if (dashEditing || !w.isConnected) return;
+  const item = w.item, name = t(WIDGETS[item.type].name), r = w.getBoundingClientRect(), d = holdLayer("held", name);
+  const ghost = w.cloneNode(true), menu = el("div", "hold-menu");
+  ghost.classList.add("ghost"); ghost.inert = true;
+  Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", name);
+  const sizes = Object.keys(SIZES).filter((s) => WIDGETS[item.type].sizes.includes(s));
+  if (sizes.length > 1) {
+    const row = el("div", "hold-sizes");
+    row.setAttribute("role", "group"); row.setAttribute("aria-label", t("크기"));
+    for (const s of sizes) {
+      const b = el("button", "", icon(SIZE_PATH[s]));
+      b.type = "button"; b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", String(s === item.size)); b.setAttribute("aria-label", t(SIZES[s]));
+      b.addEventListener("click", () => { d.close(); if (s !== item.size) changeItem(item.id, (x) => ({ ...x, size: s })); });
+      row.append(b);
+    }
+    menu.append(row);
+  }
+  const entry = (words, path, go, cls = "") => {
+    const b = el("button", cls, icon(path));
+    b.type = "button"; b.setAttribute("role", "menuitem");
+    b.prepend(text("span", "", words));
+    b.addEventListener("click", () => { d.close(); go(); });
+    return b;
+  };
+  menu.append(entry("위젯 편집", INFO_PATH, () => openWidgetEdit(item.id)), entry("홈 편집", EDIT_PATH, () => editDash(true)),
+    entry("위젯 제거", REMOVE_PATH, () => removeItem(item.id), "danger"));
+  d.replaceChildren(ghost, menu);
+  d.showModal();
+  // the menu under the widget, or over it; a widget too tall for either moves up to make room. It lines up
+  // with the widget's nearer edge (its size before it grows in).
+  const m = { width: menu.offsetWidth, height: menu.offsetHeight }, gap = 10, pad = 12;
+  const right = r.left + r.width / 2 > innerWidth / 2;
+  let top = r.top, menuTop = r.bottom + gap;
+  if (menuTop + m.height > innerHeight - pad) {
+    if (r.top - gap - m.height >= pad) menuTop = r.top - gap - m.height;
+    else { top = Math.max(pad, innerHeight - pad - m.height - gap - r.height); menuTop = Math.min(top + r.height + gap, innerHeight - pad - m.height); }
+  }
+  menu.style.top = `${menuTop}px`;
+  menu.style.left = `${Math.min(Math.max(pad, right ? r.right - m.width : r.left), innerWidth - pad - m.width)}px`;
+  menu.style.transformOrigin = `${menuTop < top ? "bottom" : "top"} ${right ? "right" : "left"}`;
+  requestAnimationFrame(() => (ghost.style.translate = `0 ${top - r.top}px`));
+}
+function openWidgetEdit(id) {
+  const first = dashLayout().find((x) => x.id === id);
+  if (!first) return;
+  const w = WIDGETS[first.type], name = t(w.name), d = holdLayer("editing", t("{name} 편집", { name }));
+  const sheet = el("div", "w-edit"), fit = el("div", "dash-fit w-edit-preview"), grid = el("div", "dash-grid"), options = el("div");
+  sheet.tabIndex = -1; sheet.autofocus = true; // opened, the sheet has the focus; Tab goes on to its choices
+  fit.append(grid); fit.inert = true; // as it will look, not to tap
+  const show = (item) => { const p = tile(item, true); grid.replaceChildren(p); fillTile(p); };
+  // a choice as a segment: its words, what is chosen now, and the change it makes (a size may bring others)
+  const choose = (label, choices, now, how) => {
+    const seg = el("div", `segment${Object.keys(choices).length === 2 ? " two" : ""}`), key = `w-edit-${label}`;
+    seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", t(label));
+    for (const [value, words] of Object.entries(choices)) {
+      const l = el("label"), r = el("input");
+      r.type = "radio"; r.name = key; r.checked = value === now;
+      r.addEventListener("change", () => { const item = changeItem(id, (x) => how(x, value)); if (item) { show(item); drawOptions(item); } });
+      l.append(r, t(words));
+      seg.append(l);
+    }
+    return [text("h2", "", label), seg];
+  };
+  // how it lays out what it shows, at the size it is now; what other sizes have, said under them
+  const drawOptions = (item) => {
+    const all = Object.entries(w.options ?? {}), here = all.filter(([, o]) => !o.sizes || o.sizes.includes(item.size));
+    const elsewhere = [...new Set(all.filter(([, o]) => !here.some(([, x]) => x === o)).flatMap(([, o]) => o.sizes))];
+    options.replaceChildren(...here.flatMap(([key, o]) => choose(o.name, o.choices, optionOf(item, key), (x, v) => ({ ...x, config: { ...x.config, [key]: v } }))),
+      ...(elsewhere.length ? [text("p", "note", t("{sizes}에서 보여 줄 것을 더 고를 수 있어요", { sizes: elsewhere.map((s) => t(SIZES[s])).join("·") }))] : []));
+  };
+  const parts = [text("h1", "", w.name), fit];
+  if (w.sizes.length > 1) parts.push(...choose("크기", Object.fromEntries(w.sizes.map((s) => [s, SIZES[s]])), first.size, (x, size) => ({ ...x, size })));
+  parts.push(options, actions(button("완료", () => d.close(), "play primary")));
+  sheet.append(...parts);
+  d.replaceChildren(sheet);
+  show(first);
+  drawOptions(first);
+  d.showModal();
+}
+// The widget follows the finger; the one under it makes room (it moves before or after it), and near the
+// top or bottom of the screen the page scrolls.
+function dragging(w, e, start) {
+  const grid = $("dash-grid"), scroller = $("dash");
+  const r = w.getBoundingClientRect(), grab = { x: start.x - r.left, y: start.y - r.top };
+  let px = e.clientX, py = e.clientY, last = null, raf = 0;
+  w.classList.add("dragging");
+  try { w.setPointerCapture(e.pointerId); } catch {}
+  const place = () => {
+    w.style.transform = "";
+    const n = w.getBoundingClientRect();
+    w.style.transform = `translate(${px - grab.x - n.left}px, ${py - grab.y - n.top}px)`;
+  };
+  const reorder = () => {
+    const target = document.elementsFromPoint(px, py).map((n) => n.closest(".w")).find((x) => x && x !== w && x.parentElement === grid);
+    if (!target) { last = null; return; }
+    if (target === last) return; // it just moved: wait for the finger to reach another
+    last = target;
+    const items = [...grid.children];
+    if (items.indexOf(w) < items.indexOf(target)) target.after(w); else target.before(w);
+  };
+  const tick = () => {
+    const b = scroller.getBoundingClientRect(), v = py < b.top + 70 ? -8 : py > b.bottom - 70 ? 8 : 0;
+    if (v) { scroller.scrollTop += v; reorder(); place(); }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  place();
+  return {
+    move(e) { px = e.clientX; py = e.clientY; reorder(); place(); },
+    drop() {
+      cancelAnimationFrame(raf);
+      w.classList.remove("dragging"); w.style.transform = "";
+      saveDash([...grid.children].map((x) => x.item));
+    },
+  };
+}
+
+// ---- what each widget shows: { key (redrawn when it changes), body, open (a tap), cls } ----
+const wLabel = (id, words = WIDGETS[id].name, path = WIDGETS[id]?.icon ?? ICONS[id]) => { const l = el("div", "w-label", icon(path)); l.append(text("span", "", words)); return l; };
+const wText = (cls, s) => text("div", cls, s);
+const wFill = () => el("div", "w-fill");
+const wList = (rows) => { const l = el("div", "w-list w-fill"); l.append(...rows); return l; };
+const loading = (id) => ({ key: "loading", body: [wLabel(id), wText("w-sub w-empty", "불러오는 중…")] });
+const failed = (id) => ({ key: "failed", body: [wLabel(id), wText("w-sub w-empty", "불러오지 못했어요")] });
+const rowsFit = (size) => (size === "large" ? 8 : 3);
+const locale = () => (LANG === "en" ? "en-US" : "ko-KR");
+const timeOf = (d) => d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+const dateOf = (d, o = { month: "long", day: "numeric", weekday: "long" }) => d.toLocaleDateString(locale(), o);
+const localDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+function dayWord(d, short = false) { // short: in a widget, where a row is narrow
+  const today = new Date(), tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  return sameDay(d, today) ? t("오늘") : sameDay(d, tomorrow) ? t("내일") : dateOf(d, short ? { day: "numeric", weekday: "short" } : { month: "long", day: "numeric", weekday: "short" });
+}
+const noteButton = (n, sub) => {
+  const b = el("button");
+  b.type = "button";
+  if (sub) b.append(text("span", "w-sub", sub));
+  b.append(n.title);
+  b.addEventListener("click", () => openNote(n.path, "home"));
+  return b;
+};
+const openNotesTab = () => showTab("notes");
+
+// Weather codes (WMO, as Open-Meteo gives them) as words and a picture.
+const WX_PATH = {
+  sun: PIC.brightness,
+  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
+  partly: ICONS.weather,
+  cloud: "M7 19h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.5 3.75 3.75 0 0 0 7 19z",
+  rain: "M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.5 3.75 3.75 0 0 0 7 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3",
+  snow: "M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.5 3.75 3.75 0 0 0 7 15zM8 19v.01M12 18v.01M16 19v.01M10 21.5v.01M14 21.5v.01",
+  fog: "M4 9h16M4 13h16M6 17h12",
+  thunder: "M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.5 3.75 3.75 0 0 0 7 15zM12 15l-2 3.5h4L12 22",
+};
+function wx(code, day = true) {
+  const [words, kind] = code === 0 ? ["맑음", day ? "sun" : "moon"] : code === 1 ? ["대체로 맑음", day ? "partly" : "moon"] : code === 2 ? ["구름 조금", day ? "partly" : "moon"]
+    : code === 3 ? ["흐림", "cloud"] : code === 45 || code === 48 ? ["안개", "fog"] : code >= 51 && code <= 57 ? ["이슬비", "rain"] : code >= 61 && code <= 67 ? ["비", "rain"]
+    : code >= 71 && code <= 77 ? ["눈", "snow"] : code >= 80 && code <= 82 ? ["소나기", "rain"] : code === 85 || code === 86 ? ["눈 소나기", "snow"] : code >= 95 ? ["뇌우", "thunder"] : ["", "cloud"];
+  return { words: t(words), svg: icon(WX_PATH[kind]) };
+}
+const hourWord = (hh) => (LANG === "en" ? hh : `${Number(hh.slice(0, 2))}시`);
+function hoursStrip(hours, n) {
+  const s = el("div", "w-hours");
+  for (const h of hours.slice(0, n)) { const c = el("span", "", `<span>${hourWord(h.t)}</span>${wx(h.code, h.day).svg}<span>${h.temp}°</span>`); s.append(c); }
+  return s;
+}
+
+function analogFace(d) {
+  const ha = ((d.getHours() % 12) + d.getMinutes() / 60) * 30, ma = d.getMinutes() * 6;
+  let ticks = "";
+  for (let i = 0; i < 12; i++) ticks += `<line x1="50" y1="${i % 3 ? 9 : 7}" x2="50" y2="13" stroke="currentColor" stroke-opacity="${i % 3 ? 0.35 : 0.8}" stroke-width="${i % 3 ? 1.5 : 2.5}" stroke-linecap="round" transform="rotate(${i * 30} 50 50)"/>`;
+  return `<svg class="w-face" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="var(--bg)"/>${ticks}`
+    + `<line x1="50" y1="50" x2="50" y2="28" stroke="currentColor" stroke-width="5" stroke-linecap="round" transform="rotate(${ha} 50 50)"/>`
+    + `<line x1="50" y1="50" x2="50" y2="16" stroke="currentColor" stroke-width="3" stroke-linecap="round" transform="rotate(${ma} 50 50)"/>`
+    + `<circle cx="50" cy="50" r="3.5" fill="var(--bg)" stroke="currentColor" stroke-width="2"/></svg>`;
+}
+
+// ---- the built-in widgets ----
+// the time in digits, its 오전/오후 (AM/PM) set small, where the language puts it
+const digitalTime = (d) => new Intl.DateTimeFormat(locale(), { hour: "numeric", minute: "2-digit" }).formatToParts(d)
+  .map((p) => (p.type === "dayPeriod" ? `<span class="w-period">${p.value}</span>` : p.value)).join("").trim();
+registerWidget({
+  id: "clock", name: "시계", note: "지금 시각과 날짜", icon: ICONS.clock, sizes: ["small", "wide"],
+  options: { face: { name: "종류", choices: { analog: "아날로그", digital: "디지털" } } },
+  render(size, item) {
+    const now = new Date(), kind = optionOf(item, "face"), key = `${now.getHours()}:${now.getMinutes()}:${kind}`;
+    if (kind === "digital") {
+      const time = el("div", "w-big", digitalTime(now));
+      time.setAttribute("aria-label", timeOf(now));
+      return { key, cls: "w-digital", body: [wText("w-sub", dateOf(now, size === "small" ? { month: "short", day: "numeric", weekday: "short" } : undefined)), wFill(), time] };
+    }
+    const face = el("div", "w-fill", analogFace(now));
+    face.setAttribute("role", "img"); face.setAttribute("aria-label", timeOf(now));
+    if (size === "small") return { key, cls: "w-clockface", body: [face] };
+    const left = el("div", "w-clock-words");
+    left.append(wText("w-big", timeOf(now)), wText("w-sub", dateOf(now)));
+    left.style.alignSelf = "center";
+    const row = el("div", "w-row");
+    row.append(left, face);
+    return { key, body: [row] };
+  },
+});
+
+registerWidget({
+  id: "weather", name: "날씨", note: "지금 날씨와 몇 시간 뒤, 며칠 뒤. Open-Meteo 에서 받아요", icon: ICONS.weather, sizes: ["small", "wide", "large"], needs: ["weather"],
+  options: { forecast: { name: "예보", choices: { hours: "시간별", days: "며칠" }, sizes: ["wide", "large"] } },
+  settings: () => weatherSettings(),
+  render(size, item) {
+    const w = dash.weather;
+    if (w === undefined) return loading("weather");
+    if (!w) return failed("weather");
+    const now = wx(w.now.code, w.now.day), open = () => openWeather(), days = optionOf(item, "forecast") === "days";
+    const head = el("div");
+    head.append(wLabel("weather", w.place.name, ICONS.place), wText("w-big", `${w.now.temp}°`));
+    const cond = el("div", "w-cond", now.svg); cond.append(text("span", "", now.words));
+    const range = wText("w-sub", t("최고 {max}° 최저 {min}°", { max: w.today.max, min: w.today.min }));
+    const key = [w.place.name, w.now, w.today, size !== "small" && (days ? w.days : w.hours.slice(0, 6)), size === "large" && w.days];
+    if (size === "small") return { key, open, body: [head, wFill(), cond, range] };
+    const right = el("div"); right.style.textAlign = "right";
+    cond.style.justifyContent = "flex-end";
+    right.append(cond, range);
+    const top = el("div", "w-row"); top.style.flex = "none"; top.append(head, right);
+    if (days) return { key, open, body: size === "wide" ? [top, wFill(), daysStrip(w.days)] : [top, dayRanges(w.days)] };
+    const body = [top, wFill(), hoursStrip(w.hours, 6)];
+    if (size === "large") body.push(wList(w.days.slice(1, 6).map((d) => {
+      const r = el("div", "w-cond");
+      r.append(text("span", "", dayWord(localDay(d.date))));
+      r.lastChild.style.flex = "1";
+      r.insertAdjacentHTML("beforeend", wx(d.code).svg);
+      r.append(text("span", "w-sub", `${d.min}° / ${d.max}°`));
+      return r;
+    })));
+    return { key, open, body };
+  },
+});
+
+registerWidget({
+  id: "calendar", name: "일정", note: "오늘과 다음 일정. 캘린더의 iCal 주소로 연결해요", icon: ICONS.calendar, sizes: ["small", "wide", "large"], needs: ["calendar"],
+  options: { view: { name: "보기", choices: { list: "목록", next: "다음 일정" }, sizes: ["wide", "large"] } },
+  settings: () => calendarSettings(),
+  render(size, item) {
+    const c = dash.calendar, open = () => openCalendar();
+    if (c === undefined) return loading("calendar");
+    if (!c) return { ...failed("calendar"), open };
+    const now = new Date();
+    const dateBlock = el("div");
+    dateBlock.append(wText("w-label", dateOf(now, { weekday: "long" })), wText("w-big", String(now.getDate())));
+    if (!c.connected) return { key: "none", open, body: [dateBlock, wFill(), wText("w-mid", "캘린더 연결"), wText("w-sub", "iCal 주소를 넣으면 일정이 보여요")] };
+    const events = c.events.filter((e) => (e.allDay ? localDay(e.end) > new Date(now.getFullYear(), now.getMonth(), now.getDate()) : Date.parse(e.end || e.start) > now.getTime() || Date.parse(e.start) > now.getTime()));
+    const key = [now.toDateString(), events];
+    if (size === "small") {
+      const next = events[0];
+      return { key, open, body: [dateBlock, wFill(), ...(next ? [text("div", "w-sub", eventWhen(next, true)), text("div", "w-clip", next.title)] : [wText("w-sub", "다가오는 일정이 없어요")])] };
+    }
+    const eventRow = (e) => { const r = el("div"); r.append(text("span", "w-sub", eventWhen(e, true)), e.title); return r; };
+    if (optionOf(item, "view") === "next") { // the next one large, then what comes after it
+      const [next, ...later] = events, main = el("div", "w-next");
+      if (next) main.append(text("div", "w-sub", eventWhen(next, true)), text("div", "w-mid w-clip", next.title));
+      else main.append(wText("w-sub", "다가오는 일정이 없어요"));
+      if (size === "wide") {
+        const row = el("div", "w-row"), side = el("div", "w-next-side");
+        dateBlock.style.flex = "none"; dateBlock.style.minWidth = "64px";
+        side.append(main, wFill());
+        if (later[0]) side.append(text("div", "w-sub w-then", t("그다음 · {when} {title}", { when: eventWhen(later[0], true), title: later[0].title })));
+        row.append(dateBlock, side);
+        return { key, open, body: [row] };
+      }
+      return { key, open, body: [dateBlock, main, ...(later.length ? [wList(later.slice(0, 4).map(eventRow))] : [wFill()])] };
+    }
+    const list = wList(events.slice(0, rowsFit(size)).map(eventRow));
+    if (!events.length) list.append(wText("w-sub", "다가오는 일정이 없어요"));
+    if (size === "wide") {
+      const row = el("div", "w-row");
+      dateBlock.style.flex = "none"; dateBlock.style.minWidth = "64px";
+      row.append(dateBlock, list);
+      return { key, open, body: [row] };
+    }
+    return { key, open, body: [dateBlock, list] };
+  },
+});
+
+registerWidget({
+  id: "memo", name: "메모", note: "떠오른 것을 바로 적어 정리 전에 넣어요", icon: ICONS.memo, sizes: ["small", "wide"], needs: ["notes"],
+  render(size) {
+    const inbox = dash.notes?.filter((n) => n.path.startsWith("inbox/")).length;
+    if (size === "small") {
+      return { key: inbox ?? "", open: () => openMemo("home"), body: [wLabel("memo"), wFill(), wText("w-mid", "메모 쓰기"), wText("w-sub", inbox ? t("정리 전 {n}개", { n: inbox }) : t("정리 전에 넣어요"))] };
+    }
+    const area = el("textarea");
+    area.placeholder = t("떠오른 것을 적어 두세요"); area.setAttribute("aria-label", t("메모"));
+    const save = button("저장", async () => {
+      const words = area.value.trim();
+      if (!words) { area.focus(); return; }
+      save.disabled = true;
+      const r = await post("/api/notes/memo", { text: words });
+      save.disabled = false;
+      if (!r.ok) { toast("저장하지 못했어요"); return; }
+      area.value = ""; area.blur();
+      toast("정리 전에 넣었어요");
+      loadNotes(); loadDash();
+    }, "play primary");
+    area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); } });
+    return { key: "editor", cls: "w-memo", body: [wLabel("memo"), area, save] }; // never redrawn: it keeps what is being written
+  },
+});
+
+registerWidget({
+  id: "devices", name: "기기", note: "안 쓰는 폰과 태블릿이 켜져 있는지", icon: ICONS.devices, sizes: ["small", "wide", "large"], // app.js reads the devices
+  options: { show: { name: "보여 줄 기기", choices: { all: "모두", online: "켜진 것만" }, sizes: ["wide", "large"] } },
+  render(size, item) {
+    const all = devices.filter((d) => d.allowed), on = all.filter((d) => d.online);
+    const key = [listed, all.map((d) => [d.id, d.name, d.online, d.armed, d.kind]), size];
+    if (!listed) return { key, body: [wLabel("devices"), wText("w-sub w-empty", "기기 목록을 불러오지 못했어요")] };
+    if (!all.length) return { key, open: () => openPage("add", null, "home"), body: [wLabel("devices"), wFill(), wText("w-mid", "기기 추가"), wText("w-sub", "안 쓰는 폰이 방의 눈과 귀가 돼요")] };
+    if (size === "small") {
+      const dots = el("div", "w-dots");
+      for (const d of all.slice(0, 12)) dots.append(el("span", `dot ${!d.online ? "off" : d.armed ? "ok" : "wait"}`));
+      return { key, open: () => showTab("devices"), body: [wLabel("devices"), wFill(), wText("w-big", `${on.length}/${all.length}`), wText("w-sub", "켜져 있어요"), dots] };
+    }
+    const grid = el("div", "w-devs"), shown = optionOf(item, "show") === "online" ? on : all;
+    if (!shown.length) return { key, open: () => showTab("devices"), body: [wLabel("devices", t("기기 {on}/{all} 켜짐", { on: on.length, all: all.length })), wText("w-sub w-empty", "켜진 기기가 없어요")] };
+    for (const d of shown.slice(0, size === "large" ? 8 : 4)) {
+      const b = el("button", d.online ? "" : "off");
+      b.type = "button";
+      const words = el("span"); words.style.minWidth = "0";
+      words.append(text("span", "name", d.name), text("span", "w-sub", shortState(d)));
+      words.lastChild.style.whiteSpace = "nowrap";
+      b.append(picture(d.kind), words);
+      b.addEventListener("click", () => openPage("device", d.id, "home"));
+      grid.append(b);
+    }
+    return { key, body: [wLabel("devices", t("기기 {on}/{all} 켜짐", { on: on.length, all: all.length })), grid] };
+  },
+});
+
+registerWidget({
+  id: "notes", name: "노트", note: "까치가 쓴 노트 보관함과 최근 노트", icon: ICONS.notes, sizes: ["small", "wide", "large"], needs: ["notes"],
+  options: { view: { name: "보기", choices: { recent: "최근 노트", shelves: "보관함" } } },
+  render(size, item) {
+    const n = dash.notes;
+    if (n === undefined) return loading("notes");
+    if (!n) return failed("notes");
+    const live = n.filter((x) => !x.path.startsWith("archive/")), key = [n.length, live.slice(0, 8).map((x) => [x.path, x.title, x.updated]), size];
+    if (optionOf(item, "view") === "shelves") { // how many on each shelf, in the graph's colours; large: the latest under them
+      const shelves = el("div", "w-shelves");
+      for (const s of ["projects", "areas", "resources", "inbox"]) {
+        const cell = el("div"), name = el("span", "w-sub");
+        name.append(el("i"), t(SHELVES[s]));
+        name.firstChild.style.background = `var(--shelf-${s})`;
+        cell.append(name, text("span", "w-mid", String(n.filter((x) => x.path.startsWith(`${s}/`)).length)));
+        shelves.append(cell);
+      }
+      const body = [wLabel("notes", t("노트 {n}개", { n: n.length })), shelves];
+      if (size === "large") body.push(wList(live.slice(0, 4).map((x) => noteButton(x, day(x.updated)))));
+      return { key, open: openNotesTab, body };
+    }
+    if (size === "small") return { key, open: openNotesTab, body: [wLabel("notes"), wFill(), wText("w-big", String(n.length)), wText("w-sub w-clip", live[0] ? t("최근: {title}", { title: live[0].title }) : t("아직 없어요"))] };
+    return { key, open: openNotesTab, body: [wLabel("notes", t("노트 {n}개", { n: n.length })), wList(live.slice(0, rowsFit(size)).map((x) => noteButton(x, day(x.updated))))] };
+  },
+});
+
+registerWidget({
+  id: "projects", name: "진행 중인 프로젝트", note: "끝나지 않은 프로젝트", icon: ICONS.projects, sizes: ["wide", "large", "small"], needs: ["notes"],
+  render(size) {
+    const n = dash.notes;
+    if (n === undefined) return loading("projects");
+    if (!n) return failed("projects");
+    const list = n.filter((x) => x.path.startsWith("projects/") && !/^(done|archived)$/.test(x.status)), key = [list.slice(0, 8).map((x) => [x.path, x.title]), size];
+    if (size === "small") return { key, open: openNotesTab, body: [wLabel("projects", "프로젝트"), wFill(), wText("w-big", String(list.length)), wText("w-sub w-clip", list[0]?.title ?? t("진행 중인 프로젝트가 없어요"))] };
+    return { key, body: [wLabel("projects"), list.length ? wList(list.slice(0, rowsFit(size)).map((x) => noteButton(x))) : wText("w-sub w-empty", "진행 중인 프로젝트가 없어요")] };
+  },
+});
+
+registerWidget({
+  id: "inbox", name: "정리 전", note: "아직 제자리를 찾지 못한 노트와 메모", icon: ICONS.inbox, sizes: ["small", "wide"], needs: ["notes"],
+  render(size) {
+    const n = dash.notes;
+    if (n === undefined) return loading("inbox");
+    if (!n) return failed("inbox");
+    const list = n.filter((x) => x.path.startsWith("inbox/")), key = [list.map((x) => [x.path, x.title]), size];
+    if (size === "small") return { key, open: list.length ? () => openNote(list[0].path, "home") : openNotesTab, body: [wLabel("inbox"), wFill(), wText("w-big", String(list.length)), wText("w-sub w-clip", list[0]?.title ?? t("모두 정리됐어요"))] };
+    return { key, body: [wLabel("inbox"), list.length ? wList(list.slice(0, rowsFit(size)).map((x) => noteButton(x, day(x.updated)))) : wText("w-sub w-empty", "비어 있어요. 모두 정리됐어요")] };
+  },
+});
+
+// the next days across, as the hours are: the day, its weather, the high and (muted) the low
+function daysStrip(days) {
+  const s = el("div", "w-hours");
+  for (const d of days.slice(1, 6)) s.append(el("span", "", `<span>${localDay(d.date).toLocaleDateString(locale(), { weekday: "short" })}</span>${wx(d.code).svg}<span>${d.max}° <i class="w-lo">${d.min}°</i></span>`));
+  return s;
+}
+// the next days down, each its low to high as a bar on the scale of them all (as an iPhone's weather does)
+function dayRanges(days) {
+  const next = days.slice(1, 6), lo = Math.min(...next.map((d) => d.min)), hi = Math.max(...next.map((d) => d.max)), span = Math.max(1, hi - lo);
+  return wList(next.map((d) => {
+    const r = el("div", "w-range");
+    r.append(text("span", "", dayWord(localDay(d.date), true)));
+    r.insertAdjacentHTML("beforeend", wx(d.code).svg);
+    const bar = el("span", "bar", "<i></i>");
+    bar.firstChild.style.left = `${((d.min - lo) / span) * 100}%`; bar.firstChild.style.right = `${((hi - d.max) / span) * 100}%`;
+    r.append(text("span", "w-sub", `${d.min}°`), bar, text("span", "", `${d.max}°`));
+    return r;
+  }));
+}
+
+function eventWhen(e, withDay) {
+  if (e.allDay) {
+    const s = localDay(e.start), today = new Date(), d = s < today && localDay(e.end) > today ? today : s;
+    return withDay ? `${dayWord(d, true)} · ${t("하루 종일")}` : t("하루 종일");
+  }
+  const s = new Date(e.start);
+  return withDay && !sameDay(s, new Date()) ? `${dayWord(s, true)} ${timeOf(s)}` : timeOf(s);
+}
+
+// ---- 위젯 추가: the widgets not on 홈 (and those that can be there more than once), each at the size
+// chosen, to add at the top; one that needs a choice first (a note to pin) says where to make it ----
+function openGallery() {
+  openPage("widgets", null, "home");
+  const have = new Set(dashLayout().map((x) => x.type));
+  const items = Object.keys(WIDGETS).filter((id) => !have.has(id) || WIDGETS[id].multi).map((id) => {
+    const item = el("section", "gallery-item"), w = WIDGETS[id];
+    let size = w.sizes[0];
+    const fit = el("div", "dash-fit"), grid = el("div", "dash-grid");
+    fit.append(grid);
+    const show = () => { const p = tile({ id: `preview-${id}`, type: id, size, config: {} }, true); grid.replaceChildren(p); fillTile(p); };
+    item.append(text("h2", "", w.name), text("p", "note", w.note));
+    if (w.sizes.length > 1) {
+      const seg = el("div", `segment${w.sizes.length === 2 ? " two" : ""}`);
+      seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", t("{name} 크기", { name: t(w.name) }));
+      for (const s of w.sizes) {
+        const l = el("label"), r = el("input");
+        r.type = "radio"; r.name = `size-${id}`; r.checked = s === size;
+        r.addEventListener("change", () => { size = s; show(); });
+        l.append(r, t(SIZES[s]));
+        seg.append(l);
+      }
+      item.append(seg);
+    }
+    item.append(fit, actions(w.add ? button(w.add.label, w.add.go, "play primary") : button("홈에 추가", () => {
+      addToDash({ id, type: id, size });
+      closePage();
+      $("dash").scrollTop = 0;
+    }, "play primary")));
+    show();
+    return item;
+  });
+  // what the previews show and 홈 has not read (a widget not on it): read now
+  const missing = new Set(Object.keys(WIDGETS).filter((id) => !have.has(id)).flatMap((id) => WIDGETS[id].needs ?? []).filter((name) => dash[name] === undefined));
+  for (const name of missing) { const [url, pick] = SOURCES[name]; fetch(url).then((x) => (x.ok ? x.json() : null)).catch(() => null).then((r) => { dash[name] = pick(r); fillDash(); }); }
+  $("devices-body").replaceChildren(backButton(), text("h1", "", "위젯 추가"), text("p", "lede", items.length ? "홈에 둘 위젯과 크기를 고르세요. 크기는 홈에서도 바꿀 수 있어요." : "모든 위젯이 홈에 있어요."), ...items);
+}
+
+// ---- the weather page: now, the next hours and days (the place is set in 설정 › 위젯) ----
+function openWeather() { openPage("weather", null, "home"); renderWeatherPage(); }
+function renderWeatherPage() {
+  const w = dash.weather, parts = [backButton(), text("h1", "", w?.place.name ?? t("날씨"))];
+  if (w === undefined) parts.push(el("div", "loading", "불러오는 중…"));
+  else if (!w) parts.push(text("p", "lede", "날씨를 불러오지 못했어요."), actions(button("위치 바꾸기", () => openWidgetSettings(Object.assign(openWeather, { word: "날씨" })))));
+  else {
+    const now = wx(w.now.code, w.now.day), block = el("div", "now-weather", now.svg), words = el("div");
+    words.append(wText("w-big", `${w.now.temp}°`), wText("w-sub", `${now.words} · ${t("최고 {max}° 최저 {min}°", { max: w.today.max, min: w.today.min })}`));
+    block.append(words);
+    const hours = el("div", "hours");
+    for (const h of w.hours) hours.append(el("span", "", `<span>${hourWord(h.t)}</span>${wx(h.code, h.day).svg}<span>${h.temp}°</span>`));
+    const days = groupOf(w.days.map((d) => {
+      const r = row(dayWord(localDay(d.date)), `${d.min}° / ${d.max}°`);
+      r.classList.add("cap");
+      r.prepend(el("span", "wx", wx(d.code).svg));
+      return r;
+    }));
+    parts.push(block, hours, text("h2", "", "며칠 동안"), days);
+  }
+  $("devices-body").replaceChildren(...parts);
+}
+
+// ---- 설정 › 위젯: what the widgets need, apart from the pages that show them: each widget's settings()
+// (the weather's place, the calendar's iCal address). Shown as what it is now in 설정's list. ----
+function widgetSum() {
+  const place = saved?.place?.name ?? dash.weather?.place.name ?? t("시간대 도시");
+  return `${place}, ${t(saved?.calendarUrl ? "캘린더 연결됨" : "캘린더 없음")}`;
+}
+// From a widget's page: 설정 opened on 위젯, going back to that page.
+function openWidgetSettings(back) { openPage("settings", null, back); showCat("widgets"); }
+let placeQuery = "", placeResults = null, placeTimer = 0;
+async function renderWidgetSettings() {
+  saved ??= await fetch("/api/settings").then((r) => r.json()).then((j) => j.settings).catch(() => null);
+  $("widget-settings").replaceChildren(...Object.values(WIDGETS).flatMap((w) => w.settings?.() ?? []));
+}
+function weatherSettings() {
+  const parts = [];
+  // the weather's place, chosen as a voice is (음성 › 목소리): the place picked, or the time zone's
+  // city; then this device's own place, and a search for another city
+  const pick = (name, sub, on, choose) => {
+    const r = el("label", "pick", '<input type="radio" name="weather-place"><span><span class="name"></span><span class="sub"></span></span>');
+    r.querySelector(".name").textContent = name; r.querySelector(".sub").textContent = sub;
+    const input = r.querySelector("input"); input.checked = on;
+    input.addEventListener("change", choose);
+    return r;
+  };
+  const rows = [];
+  if (saved?.place) rows.push(pick(saved.place.name, t("고른 위치"), true, () => {}));
+  rows.push(pick(t("시간대 도시"), !saved?.place && dash.weather ? dash.weather.place.name : t("서버 시간대의 도시"), !saved?.place, () => setPlace(null)));
+  const here = el("button", "pick", `${icon("M12 2v3M12 19v3M2 12h3M19 12h3M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2z")}<span><span class="name"></span><span class="sub"></span></span>`);
+  here.type = "button";
+  here.querySelector(".name").textContent = t("이 기기의 위치로");
+  here.querySelector(".sub").textContent = t("위치 권한을 물어요");
+  here.addEventListener("click", () => {
+    if (!navigator.geolocation) { toast("위치를 쓸 수 없어요"); return; }
+    navigator.geolocation.getCurrentPosition((p) => setPlace({ name: t("현재 위치"), lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }), () => toast("위치를 쓸 수 없어요"), { timeout: 10_000 });
+  });
+  rows.push(here);
+  const search = el("input", "search-field");
+  search.type = "search"; search.placeholder = t("다른 도시 찾기"); search.value = placeQuery; search.id = "place-search"; search.setAttribute("aria-label", t("다른 도시 찾기")); search.enterKeyHint = "search";
+  search.addEventListener("input", () => {
+    placeQuery = search.value;
+    clearTimeout(placeTimer);
+    placeTimer = setTimeout(async () => {
+      const q = placeQuery.trim();
+      placeResults = q ? (await fetch(`/api/weather/places?q=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null))?.places ?? [] : null;
+      await renderWidgetSettings();
+      const s = $("place-search"); s?.focus(); s?.setSelectionRange(s.value.length, s.value.length);
+    }, 300);
+  });
+  parts.push(text("h2", "", "날씨 위치"), groupOf(rows), search);
+  if (placeResults) {
+    const found = placeResults.length ? groupOf(placeResults.map((p) => {
+      const [name, ...rest] = p.name.split(", ");
+      const b = el("button", "device item", '<span><span class="name"></span><span class="sub"></span></span>');
+      b.type = "button"; b.querySelector(".name").textContent = name; b.querySelector(".sub").textContent = rest.join(", ");
+      b.prepend(el("span", "pic", icon(ICONS.place)));
+      b.addEventListener("click", () => setPlace({ ...p, name }));
+      return b;
+    })) : el("div", "loading", "찾는 곳이 없어요");
+    found.classList.add("found");
+    parts.push(found);
+  }
+  parts.push(text("p", "note", "날씨는 Open-Meteo(open-meteo.com)에서 받아요. 고른 위치가 그쪽으로 나가요."));
+  return parts;
+}
+// the calendar: connected (where to, and 연결 해제), or its iCal address to connect
+function calendarSettings() {
+  const parts = [text("h2", "", "캘린더")];
+  if (saved?.calendarUrl) {
+    let host = "";
+    try { host = new URL(saved.calendarUrl.replace(/^webcal:/i, "https:")).host; } catch {}
+    const on = row(t("캘린더 연결됨"), host, { label: "연결 해제", click: () => setCalendar("") });
+    on.classList.add("cap"); on.prepend(el("span", "pic", icon(ICONS.calendar)));
+    parts.push(groupOf([on]), text("p", "note", "오늘과 다음 일주일의 일정을 10분마다 읽어요. 다른 캘린더로 바꾸려면 연결을 해제하고 새 주소를 넣으세요."));
+    return parts;
+  }
+  const input = el("input");
+  input.type = "url"; input.placeholder = "https://…/basic.ics"; input.autocomplete = "off"; input.spellcheck = false;
+  const go = button("연결", () => {
+    const url = input.value.trim();
+    if (!/^(https?|webcal):\/\/\S+$/i.test(url)) { toast("iCal 주소가 아니에요"); input.focus(); return; }
+    setCalendar(url);
+  }, "play primary");
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go.click(); } });
+  const form = el("div", "form");
+  form.append(field("iCal 주소", input), actions(go));
+  parts.push(groupOf([form]), text("p", "note", "Google 캘린더는 설정 › 내 캘린더 › 캘린더 통합의 'iCal 형식의 비공개 주소'를 붙여 넣으세요. Apple 과 Outlook 캘린더의 공유 주소도 돼요. 이 주소를 아는 사람은 일정을 볼 수 있으니 남에게 보여 주지 마세요."));
+  return parts;
+}
+async function setCalendar(url) {
+  if (!(await saveWidgetSetting({ calendarUrl: url }))) return;
+  toast(url ? "연결했어요" : "연결을 끊었어요");
+  dash.calendar = undefined; fillDash();
+  dash.calendar = await fetch("/api/calendar").then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  fillDash();
+}
+// Saved, then 설정 › 위젯 drawn again with it.
+async function saveWidgetSetting(patch) {
+  const r = await post("/api/settings", patch);
+  if (!r.ok) { toast("저장하지 못했어요"); return false; }
+  saved = r.settings ?? { ...saved, ...patch };
+  await renderWidgetSettings();
+  return true;
+}
+async function setPlace(place) {
+  placeQuery = ""; placeResults = null;
+  if (!(await saveWidgetSetting({ place }))) return;
+  dash.weather = undefined; fillDash();
+  dash.weather = await fetch("/api/weather").then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  fillDash();
+  if (page() === "settings") renderWidgetSettings();
+}
+
+// ---- the calendar page: the next days' events (the address is set in 설정 › 위젯) ----
+function openCalendar() { openPage("calendar", null, "home"); renderCalendarPage(); }
+function renderCalendarPage() {
+  const c = dash.calendar, parts = [backButton(), text("h1", "", "일정")];
+  if (c === undefined) parts.push(el("div", "loading", "불러오는 중…"));
+  else if (!c) parts.push(text("p", "lede", "일정을 불러오지 못했어요. 주소가 맞는지 확인해 주세요."));
+  else if (c.connected) {
+    if (!c.events.length) parts.push(text("p", "lede", "다가오는 일정이 없어요."));
+    const byDay = new Map();
+    for (const e of c.events) {
+      const d = e.allDay ? localDay(e.start) : new Date(e.start), k = d.toDateString();
+      byDay.set(k, [...(byDay.get(k) ?? [d]), e]);
+    }
+    for (const [, [d, ...events]] of byDay) {
+      parts.push(text("h2", "", dayWord(d) === dateOf(d, { month: "long", day: "numeric", weekday: "short" }) ? dateOf(d) : `${dayWord(d)} · ${dateOf(d, { month: "long", day: "numeric" })}`));
+      parts.push(groupOf(events.map((e) => {
+        const r = row(e.title, e.location ?? "");
+        r.classList.add("event");
+        r.prepend(text("span", "event-time", eventWhen(e, false)));
+        return r;
+      })));
+    }
+  } else parts.push(text("p", "lede", "캘린더의 iCal 주소를 넣으면 오늘과 다음 일주일의 일정이 홈에 보여요."));
+  if (!c?.connected && c !== undefined) parts.push(actions(button("설정에서 연결", () => openWidgetSettings(Object.assign(openCalendar, { word: "일정" })), "play primary")));
+  $("devices-body").replaceChildren(...parts);
+}
+
+// Drawn once every script has run: widgets/*.js register theirs after this file.
+addEventListener("DOMContentLoaded", () => { drawDash(); if (page() === "home") showDash(); });

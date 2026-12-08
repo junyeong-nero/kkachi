@@ -27,3 +27,10 @@ test("turns from a Pi session file: the words without Kkachi's header, the last 
   expect(summaryOf("s", turns)).toEqual({ id: "s", title: "오늘 날씨 어때?", t: "2026-11-27T02:41:00.000Z", turns: 3 });
   expect(summaryOf("e", [])).toBeNull();
 });
+
+test("notes attached to a message are read from its header, not left in its words", () => {
+  const [turn] = turnsOf(msg("user", [{ type: "text", text: "[지금: 오전 11:50] [노트: areas/health/index.md, areas/health/치과.md]\n이거 정리해줘" }]));
+  expect(turn.text).toBe("이거 정리해줘");
+  expect(turn.notes).toEqual(["areas/health/index.md", "areas/health/치과.md"]);
+  expect(turnsOf(msg("user", [{ type: "text", text: "[지금: 오전 11:51] [기기: 거실] [노트: a.md]\n여기" }]))[0]).toMatchObject({ from: "거실", notes: ["a.md"], text: "여기" });
+});

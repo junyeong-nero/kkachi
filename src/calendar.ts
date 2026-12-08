@@ -1,0 +1,193 @@
+// 홈's calendar widget: the events of the next days from an iCal (ICS) address the user pasted (Google
+// Calendar's secret address in iCal format, Apple's or Outlook's published one), read by Kkachi's server.
+// Read only. Repeating events are expanded for the common rules (RRULE FREQ DAILY/WEEKLY/MONTHLY/YEARLY
+// with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY), with EXDATE and moved occurrences (RECURRENCE-ID).
+
+export type CalEvent = { title: string; start: string; end: string; allDay: boolean; location?: string };
+
+type Wall = { y: number; m: number; d: number; h: number; mi: number; s: number }; // a time as written, m 1-12
+type When = { wall: Wall; tz: string | null; allDay: boolean }; // tz null: UTC ("Z")
+type Prop = { params: Record<string, string>; value: string };
+type Raw = { props: Map<string, Prop[]> };
+
+const unescape = (s: string) => s.replace(/\\([\\;,nN])/g, (_, c) => (c === "n" || c === "N" ? "\n" : c));
+
+function components(text: string): Raw[] {
+  const lines = text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  const out: Raw[] = [];
+  let cur: Raw | null = null, depth = 0;
+  for (const line of lines) {
+    if (line === "BEGIN:VEVENT") { cur = { props: new Map() }; depth = 0; continue; }
+    if (!cur) continue;
+    if (line === "END:VEVENT") { out.push(cur); cur = null; continue; }
+    if (line.startsWith("BEGIN:")) { depth++; continue; } // VALARM inside an event
+    if (line.startsWith("END:")) { depth--; continue; }
+    if (depth) continue;
+    const colon = line.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/); // the first colon outside quotes
+    if (colon < 0) continue;
+    const [name, ...params] = line.slice(0, colon).split(";");
+    const p: Record<string, string> = {};
+    for (const x of params) { const [k, v = ""] = x.split("="); p[k.toUpperCase()] = v.replace(/^"|"$/g, ""); }
+    const key = name.toUpperCase();
+    cur.props.set(key, [...(cur.props.get(key) ?? []), { params: p, value: line.slice(colon + 1) }]);
+  }
+  return out;
+}
+
+/** The offset of a time zone from UTC at an instant, in ms (Asia/Seoul: +9 h). */
+function offset(ms: number, tz: string): number {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    .formatToParts(new Date(ms)).map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+}
+const validZone = (tz: string) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; } };
+
+/** A written time in a zone (null: UTC) as an instant. */
+export function instant(w: Wall, tz: string | null): number {
+  const guess = Date.UTC(w.y, w.m - 1, w.d, w.h, w.mi, w.s);
+  if (!tz) return guess;
+  const first = guess - offset(guess, tz);
+  return guess - offset(first, tz); // again at the result: the right side of a DST change
+}
+
+function when(p: Prop | undefined, fallbackTz: string): When | null {
+  const m = p?.value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/);
+  if (!p || !m) return null;
+  const wall = { y: +m[1], m: +m[2], d: +m[3], h: +(m[4] ?? 0), mi: +(m[5] ?? 0), s: +(m[6] ?? 0) };
+  if (!m[4]) return { wall, tz: null, allDay: true };
+  const tz = m[7] ? null : p.params.TZID && validZone(p.params.TZID) ? p.params.TZID : fallbackTz; // an unknown (Windows) zone name: the calendar's own
+  return { wall, tz, allDay: false };
+}
+
+const dayMs = 86_400_000;
+const wallOfDay = (ms: number, w: Wall): Wall => { const d = new Date(ms); return { ...w, y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; };
+const dayOf = (w: Wall) => Date.UTC(w.y, w.m - 1, w.d);
+const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
+function duration(s: string): number {
+  const m = s.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  if (!m) return 0;
+  const ms = (+(m[2] ?? 0) * 7 + +(m[3] ?? 0)) * dayMs + (+(m[4] ?? 0) * 3600 + +(m[5] ?? 0) * 60 + +(m[6] ?? 0)) * 1000;
+  return m[1] === "-" ? -ms : ms;
+}
+
+/** The days an event repeats on, from its first, as midnight-UTC day numbers, until `stop` (a day). */
+function* days(first: Wall, rule: string, stop: number): Generator<number> {
+  const r = Object.fromEntries(rule.split(";").map((x) => x.split("=")));
+  const interval = Math.max(1, Number(r.INTERVAL) || 1);
+  const byDay: { n: number; wd: number }[] = (r.BYDAY ?? "").split(",").filter(Boolean)
+    .map((x: string) => { const m = x.match(/^([+-]?\d+)?([A-Z]{2})$/); return m ? { n: Number(m[1] ?? 0), wd: WEEKDAYS.indexOf(m[2]) } : null; }).filter((x: any) => x && x.wd >= 0);
+  const byMonthDay: number[] = (r.BYMONTHDAY ?? "").split(",").filter(Boolean).map(Number);
+  const start = dayOf(first);
+  let guard = 0;
+  const ok = (d: number) => d >= start;
+  if (r.FREQ === "DAILY") {
+    for (let d = start; d <= stop && guard++ < 20_000; d += interval * dayMs) yield d;
+  } else if (r.FREQ === "WEEKLY") {
+    const wds = byDay.length ? byDay.map((x) => x.wd) : [new Date(start).getUTCDay()];
+    const monday = start - ((new Date(start).getUTCDay() + 6) % 7) * dayMs; // weeks start on Monday (WKST=MO)
+    for (let w = monday; w <= stop && guard++ < 5_000; w += interval * 7 * dayMs) {
+      for (const d of wds.map((wd) => w + ((wd + 6) % 7) * dayMs).sort((a, b) => a - b)) if (ok(d) && d <= stop) yield d;
+    }
+  } else if (r.FREQ === "MONTHLY" || r.FREQ === "YEARLY") {
+    const yearly = r.FREQ === "YEARLY", months = yearly ? 12 * interval : interval;
+    for (let i = 0; guard++ < 2_000; i += months) {
+      const y = first.y + Math.floor((first.m - 1 + i) / 12), m = (first.m - 1 + i) % 12; // m 0-11
+      const monthStart = Date.UTC(y, m, 1);
+      if (monthStart > stop) break;
+      const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      let found: number[] = [];
+      if (byDay.length) {
+        for (const { n, wd } of byDay) {
+          const all = [];
+          for (let d = 1; d <= last; d++) if (new Date(Date.UTC(y, m, d)).getUTCDay() === wd) all.push(d);
+          found.push(...(n > 0 ? [all[n - 1]] : n < 0 ? [all[all.length + n]] : all).filter(Boolean));
+        }
+      } else if (byMonthDay.length) found = byMonthDay.map((d) => (d < 0 ? last + d + 1 : d)).filter((d) => d >= 1 && d <= last);
+      else if (first.d <= last) found = [first.d]; // no 31st or 29 February that month: none
+      for (const d of found.sort((a, b) => a - b).map((x) => Date.UTC(y, m, x))) if (ok(d) && d <= stop) yield d;
+    }
+  } else yield start; // a rule not understood: the first one only
+}
+
+/** The events overlapping [from, to) (instants), from an ICS text, soonest first. */
+export function eventsIn(ics: string, from: number, to: number, tz: string): CalEvent[] {
+  const raws = components(ics);
+  const one = (r: Raw, k: string) => r.props.get(k)?.[0];
+  const moved = new Map<string, number[]>(); // uid -> the starts replaced by an event of their own
+  for (const r of raws) {
+    const rid = when(one(r, "RECURRENCE-ID"), tz), uid = one(r, "UID")?.value ?? "";
+    if (rid) moved.set(uid, [...(moved.get(uid) ?? []), instant(rid.wall, rid.allDay ? "UTC" : rid.tz)]);
+  }
+  const out: CalEvent[] = [];
+  for (const r of raws) {
+    if (one(r, "STATUS")?.value.toUpperCase() === "CANCELLED") continue;
+    const start = when(one(r, "DTSTART"), tz);
+    if (!start) continue;
+    const zone = start.allDay ? "UTC" : start.tz; // an all-day event: its days as written
+    const t0 = instant(start.wall, zone);
+    const endW = when(one(r, "DTEND"), tz), dur = one(r, "DURATION");
+    const length = endW ? instant(endW.wall, endW.allDay ? "UTC" : endW.tz) - t0 : dur ? duration(dur.value) : start.allDay ? dayMs : 0;
+    const uid = one(r, "UID")?.value ?? "";
+    const skip = new Set<number>([...(r.props.get("EXDATE") ?? []).flatMap((p) => p.value.split(",").map((v) => {
+      const w = when({ params: p.params, value: v }, tz);
+      return w ? instant(w.wall, w.allDay ? "UTC" : w.tz) : NaN;
+    })), ...(one(r, "RECURRENCE-ID") ? [] : moved.get(uid) ?? [])]);
+    const rule = one(r, "RRULE")?.value;
+    const until = rule?.match(/UNTIL=([0-9TZ]+)/)?.[1], count = Number(rule?.match(/COUNT=(\d+)/)?.[1] ?? Infinity);
+    const untilMs = until ? (() => { const w = when({ params: {}, value: until }, tz); return w ? instant(w.wall, w.allDay ? "UTC" : w.tz) + (w.allDay ? dayMs - 1 : 0) : Infinity; })() : Infinity;
+    // a margin of 2 days: an instant in the window can be on the day before or after in the event's own zone
+    const starts = rule ? days(start.wall, rule, Math.floor(to / dayMs) * dayMs + 2 * dayMs) : [dayOf(start.wall)];
+    let n = 0;
+    for (const day of starts) {
+      const t = instant(wallOfDay(day, start.wall), zone);
+      if (t > untilMs || ++n > count) break;
+      if (skip.has(t)) continue;
+      // all-day: from midnight here (the window's zone) on that day
+      const s = start.allDay ? instant(wallOfDay(day, { ...start.wall, h: 0, mi: 0, s: 0 }), tz) : t;
+      const e = s + length;
+      if (e > from && s < to || (length === 0 && s >= from && s < to)) {
+        const iso = (ms: number) => new Date(ms).toISOString();
+        const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+        const location = one(r, "LOCATION")?.value;
+        out.push({
+          title: unescape(one(r, "SUMMARY")?.value ?? "").trim() || "(제목 없음)",
+          start: start.allDay ? date(day) : iso(s),
+          end: start.allDay ? date(day + length) : iso(e),
+          allDay: start.allDay,
+          ...(location ? { location: unescape(location) } : {}),
+        });
+      }
+      if (t >= to) break;
+    }
+  }
+  const at = (e: CalEvent) => (e.allDay ? instant(wallOfDay(Date.parse(e.start), { y: 0, m: 0, d: 0, h: 0, mi: 0, s: 0 }), tz) : Date.parse(e.start));
+  return out.sort((a, b) => at(a) - at(b) || Number(b.allDay) - Number(a.allDay)).slice(0, 100);
+}
+
+// The address as pasted: webcal:// is https:// for fetch.
+export const icsUrl = (url: string) => url.trim().replace(/^webcal:\/\//i, "https://");
+export const validIcsUrl = (url: string) => /^(https?|webcal):\/\/[^\s]+$/i.test(url.trim());
+
+const DAYS = 8; // today and the week after it
+let cache: { url: string; at: number; text: string } | null = null;
+
+/** Midnight today in a zone, as an instant. */
+export function todayStart(now: number, tz: string): number {
+  const off = offset(now, tz), local = new Date(now + off);
+  return instant({ y: local.getUTCFullYear(), m: local.getUTCMonth() + 1, d: local.getUTCDate(), h: 0, mi: 0, s: 0 }, tz);
+}
+
+/** Today's and the next days' events from the address, read again after 10 minutes, or after a minute when
+ * they are wanted fresh (홈 pulled down to refresh). */
+export async function upcoming(url: string, tz: string, now = Date.now(), fresh = false): Promise<CalEvent[]> {
+  if (!cache || cache.url !== url || now - cache.at > (fresh ? 60_000 : 10 * 60_000)) {
+    const r = await fetch(icsUrl(url), { signal: AbortSignal.timeout(10_000), headers: { Accept: "text/calendar" } });
+    if (!r.ok) throw new Error(`calendar ${r.status}`);
+    const text = await r.text();
+    if (!text.includes("BEGIN:VCALENDAR")) throw new Error("not an iCal calendar");
+    cache = { url, at: now, text };
+  }
+  const from = todayStart(now, tz);
+  return eventsIn(cache.text, from, from + DAYS * dayMs + 3_600_000, tz); // an hour more: a DST day is 25 hours
+}

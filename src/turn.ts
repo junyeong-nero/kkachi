@@ -158,19 +158,22 @@ const isNote = (rel: string) => rel.endsWith(".md") && !rel.startsWith("/") && !
 // A new utterance supersedes the one still being handled: abort it, wait for it to wind down
 // (it still commits whatever it already changed), then run the new one.
 // A device turn (docs/bus.md) waits its turn instead of stopping the one running, and names its
-// device in the prompt's header, the commit and the review journal.
+// device in the prompt's header, the commit and the review journal. Notes the app attached ("이 노트로
+// 대화") are named in the header too (prompts/kkachi.md, src/conversations.ts).
 export type TurnSource = { device: string; header: string };
-export async function runTurn(text: string, emit: (e: TurnEvent) => void, images: PiImage[] = [], source?: TurnSource) {
+export async function runTurn(text: string, emit: (e: TurnEvent) => void, images: PiImage[] = [], source?: TurnSource, notes: string[] = []) {
   if (currentTurn && !source) await agent?.abort();
   // Photos go to the model only. The log, the commit message and the review journal note that there were some.
-  const said = (source ? `[${source.device}] ` : "") + (images.length ? `${text} [사진 ${images.length}장]`.trim() : text);
+  const noteMark = notes.length ? `[노트: ${notes.join(", ")}]` : "";
+  const said = (source ? `[${source.device}] ` : "") + (images.length ? `${text} [사진 ${images.length}장]`.trim() : text) + (noteMark ? ` ${noteMark}` : "");
+  const header = [source?.header, noteMark].filter(Boolean).join(" ");
   const turn = queue.then(async () => {
     await Promise.all([cancelReview(), cancelTidy()]); // a foreground turn has priority over both jobs
     const t = new Date().toISOString();
     let reply = "", saved: string[] = [];
     let issue: ReviewIssue | undefined;
     try {
-      await doTurn(text, said, images, source?.header ?? "", (e) => {
+      await doTurn(text, said, images, header, (e) => {
         if (e.type === "delta") reply += e.text;
         if (e.type === "aside") reply = ""; // keep the answer, not progress before a tool call
         if (e.type === "done") saved = e.changed;

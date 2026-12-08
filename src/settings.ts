@@ -18,7 +18,12 @@ export interface Settings {
   model: string;    // primary Pi model; config.models stay as fallbacks
   thinking: string; // Pi thinking level
   memorySync: boolean; // pull and push the notes with their upstream (services/memory/git.ts reads this file)
+  calendarUrl: string; // 홈's calendar: an iCal (ICS) address, "" for none (src/calendar.ts)
+  place: { name: string; lat: number; lon: number } | null; // 홈's weather; null: the time zone's city (src/weather.ts)
+  look: Look;       // 외형's 테마, in Kkachi Home and on the device pages (src/web/tokens.css)
 }
+export const LOOKS = ["kkachi", "claude", "codex", "linear", "notion", "github", "catppuccin", "dracula", "tokyo-night", "nord", "solarized", "gruvbox"] as const;
+export type Look = (typeof LOOKS)[number];
 
 const file = join(config.dataDir, "settings.json");
 
@@ -37,6 +42,9 @@ const defaults: Settings = {
   model: config.models[0],
   thinking: config.thinking,
   memorySync: /^(1|true|on|yes)$/i.test(process.env.KKACHI_MEMORY_SYNC ?? ""),
+  calendarUrl: "",
+  place: null,
+  look: "kkachi",
 };
 
 // Only known keys: older files also had the device options (docs/bus.md: they are fixed now).
@@ -62,7 +70,11 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   if (typeof patch.rate === "number" && Number.isFinite(patch.rate)) next.rate = Math.max(-50, Math.min(100, Math.round(patch.rate)));
   if (typeof patch.model === "string" && patch.model.includes("/")) next.model = patch.model;
   if (typeof patch.memorySync === "boolean") next.memorySync = patch.memorySync;
+  if (typeof patch.calendarUrl === "string" && (!patch.calendarUrl.trim() || /^(https?|webcal):\/\/\S+$/i.test(patch.calendarUrl.trim()))) next.calendarUrl = patch.calendarUrl.trim();
+  const p = patch.place;
+  if (p === null || (p && typeof p.name === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lon))) next.place = p ? { name: p.name.slice(0, 80), lat: p.lat, lon: p.lon } : null;
   if (typeof patch.thinking === "string" && THINKING.some((t) => t.id === patch.thinking)) next.thinking = patch.thinking;
+  if (LOOKS.includes(patch.look as Look)) next.look = patch.look as Look;
   current = next;
   writeFileSync(file, JSON.stringify(current, null, 2));
   return current;

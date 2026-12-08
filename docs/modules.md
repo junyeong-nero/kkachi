@@ -24,14 +24,16 @@
 | `replay.ts` | 턴의 이벤트를 id 로 보관한다. 폰에서 연결이 끊겨도 앱이 받은 데서부터 이어 받는다 |
 | `bus.ts`, `inbox.ts`, `feed.ts` | 입력 버스. 기기의 입력을 id 하나당 한 번, 60초 안에만 접수하고, 까치 홈 대화의 한 턴으로 답해 그 기기로 보내고 폰 피드에도 올린다. [bus.md](bus.md) |
 | `agent-dir.ts`, `accounts.ts`, `mcp-servers.ts`, `mcp-login.ts` | 까치 자신의 Pi 설정(`data/agent`). 사용자의 `~/.pi/agent` 와 따로다. 계정(구독 로그인과 API 키, `auth.json`; Groq 처럼 까치가 직접 쓰는 키는 `keys.json`)과 까치 홈에서 붙인 MCP 서버(`mcp.json`, Pi 의 MCP 기능이 연결. OAuth 로그인은 `pi mcp login` 을 띄우고 폰에서 붙여 넣은 돌아올 주소를 서버에서 대신 연다), 웹 검색 패키지 하나. Pi 는 `PI_CODING_AGENT_DIR` 로 여기를 쓰고 사용자 스킬은 읽지 않는다 |
-| `conversations.ts` | 까치 홈의 대화들. Pi 세션 파일(`data/pi-sessions`)에서 목록과 내용을 읽는다. 메뉴의 지난 대화, 앱을 다시 열 때의 대화 |
+| `conversations.ts` | 까치 홈의 대화들. Pi 세션 파일(`data/pi-sessions`)에서 목록과 내용을 읽는다. 대화 탭의 지난 대화, 앱을 다시 열 때의 대화 |
+| `calendar.ts`, `weather.ts` | 홈의 일정과 날씨 위젯(`/api/calendar`, `/api/weather`). 일정은 사용자가 넣은 iCal 주소를 읽어 반복 일정까지 펼치고, 날씨는 Open-Meteo 에 묻는다. 설정은 `settings.json` 의 `calendarUrl`, `place` |
+| `notes.ts` | 노트 탭과 홈. memory 레포의 노트를 읽는다(`/api/notes`, `/api/note`, `/api/notes/graph`): 목록, 검색, 노트 하나와 그 백링크, 태그와 주제(놓인 폴더), 노트 사이 링크의 그래프. git 이 아는 `.md` 만 보이고 `AGENTS.md`, `README.md`, `vocabulary.md` 는 빠진다. 메모(`/api/notes/memo`)는 여기서 `inbox/` 노트로 만들고, 쓰기와 커밋은 memory 서비스의 `memory_write` 가 한다 |
 | `mcp-bridge.ts`, `services.ts` | `kkachi.mcp.json` 을 읽어 서버 목록과 에이전트별 허용 도구를 정한다. Pi 를 띄울 때 `tools/list` 로 도구를 받아 넘긴다. `command` 가 있는 서버는 core 가 띄우고 멈추면 다시 띄우며, `routes` 는 core 주소에서 중계한다 |
 | `memory.ts` | memory 서비스의 `git_*` 도구를 부른다. 턴 전 sync, 턴 끝 checkpoint, 사서와 대화 정리의 작업 사본 |
 | `review.ts` | 30분 조용하면 대화를 노트와 견줘 빠진 것을 채운다 |
 | `librarian.ts` | 사서. 노트를 정리하고 목록을 다시 쓴다 |
 | `settings.ts` | 설정 화면에서 바꾼 값(`data/settings.json`): 목소리와 말 빠르기, 모델, 생각 깊이, 기기 대화 |
 | `config.ts`, `check.ts` | 환경 변수 설정과 시작할 때의 점검. git 이나 Pi 가 없으면 서버를 멈추고, 음성 쪽이 빠지면 그 기능만 끈다 |
-| `web/` | 까치 홈. 화면 동작은 [design.md](design.md), 색과 글꼴은 [DESIGN.md](../DESIGN.md) |
+| `web/` | 까치 홈. `tokens.css` 는 디자인 토큰(색은 `light-dark()`, 테마마다 세 색에서 섞는 색, 리퀴드 글래스), `home.js` 는 첫 화면인 홈(위젯 틀 `registerWidget` 과 기본 위젯, 격자와 편집, 위젯 추가, 날씨와 일정 화면), `widgets/` 는 파일 하나씩인 위젯(핀 노트; 만드는 법은 [widgets.md](widgets.md)), `notes.js` 는 노트의 주제와 그래프(주제·태그 화면, 노트 화면의 이 노트로 대화와 연결된 노트), `looks.js` 는 외형의 테마 고르기(테마를 전체 화면으로 넘겨 보기)와 Chromium의 글래스 굴절, `app.js` 는 나머지. 화면 동작은 [design.md](design.md), 색과 글꼴은 [DESIGN.md](../DESIGN.md) |
 
 ## kkachi-devices (`services/devices/`)
 

@@ -17,20 +17,39 @@
   /* Hallmark · waive 28b · the video is 1px, transparent and never the LCP · it is the camera surface device photos are taken from, never shown */
   /* Hallmark · dismissed F7 · checked each: #talk and #senses are buttons, .sense is a mark inside the #senses button; all are controls */
   /* Hallmark · answered F23 · a device page opened on the user's own tailnet, never shared as a link */
-  /* A spare phone or tablet that Kkachi can speak through. Tokens from DESIGN.md (dark only: it
-     sits in a room all day, so it stays dim). */
+  /* A spare phone or tablet that Kkachi can speak through. Its colours are Kkachi Home's (src/web/tokens.css),
+     dark only (it sits in a room all day, so it stays dim), in the theme chosen in Kkachi Home's 외형 (GET
+     /api/lang, data-look): each theme's three dark colours, mixed as tokens.css mixes them. tests/tokens.test.ts
+     checks they come to the same colours. */
+  :root, [data-look] {
+    --d-mute: initial; --d-danger: initial;
+    --bg: var(--d-bg); --text: var(--d-ink);
+    --surface: color-mix(in oklab, var(--d-bg), var(--d-ink) 6.5%); --line: color-mix(in oklab, var(--d-bg), var(--d-ink) 16%);
+    --muted: color-mix(in oklab, var(--d-ink) var(--d-mute, 70%), var(--d-bg));
+    --accent: var(--d-accent); --accent-soft: color-mix(in oklab, var(--d-bg), var(--d-accent) 16%);
+    --accent-ring: color-mix(in oklab, var(--d-accent) 40%, transparent);
+    --accent-ink: var(--d-bg); /* icons on the accent */
+    --danger: var(--d-danger, oklch(0.74 0.15 22));
+  }
   :root {
-    --bg: oklch(0.185 0.006 250); --surface: oklch(0.235 0.008 250); --line: oklch(0.31 0.01 250);
-    --text: oklch(0.94 0.005 250); --muted: oklch(0.71 0.012 250);
-    --accent: oklch(0.76 0.095 190); --accent-soft: oklch(0.3 0.045 192); --accent-ring: oklch(0.76 0.095 190 / .4);
-    --accent-ink: oklch(0.2 0.03 192); /* icons on the light teal */
     --dim: oklch(0.1 0.005 250); /* the lamp's dimmer layer */
     --scrim: oklch(0.1 0.005 250 / .6); /* behind the log sheet */
-    --danger: oklch(0.74 0.13 40);
     --ok: oklch(0.76 0.16 150); /* the green light: connected, as in Kkachi Home */
     --font: "SUIT Variable", "Apple SD Gothic Neo", sans-serif;
     --r-md: 14px; --r-pill: 999px; --ease-out: cubic-bezier(.22, 1, .36, 1);
   }
+  :root, [data-look=kkachi] { --d-bg: oklch(0.185 0.006 250); --d-ink: oklch(0.94 0.005 250); --d-accent: oklch(0.74 0.14 50); }
+  [data-look=claude] { --d-bg: #262624; --d-ink: #faf9f5; --d-accent: #ee8a69; }
+  [data-look=codex] { --d-bg: #181818; --d-ink: #ffffff; --d-accent: #339cff; }
+  [data-look=linear] { --d-bg: #0f1011; --d-ink: #f7f8f8; --d-accent: #8a91ee; }
+  [data-look=notion] { --d-bg: #191919; --d-ink: #d4d4d4; --d-accent: #529cca; }
+  [data-look=github] { --d-bg: #0d1117; --d-ink: #e6edf3; --d-accent: #4493f8; }
+  [data-look=catppuccin] { --d-bg: #1e1e2e; --d-ink: #cdd6f4; --d-accent: #cba6f7; --d-mute: 71%; }
+  [data-look=dracula] { --d-bg: #282a36; --d-ink: #f8f8f2; --d-accent: #c096fc; --d-danger: #ff8684; }
+  [data-look=tokyo-night] { --d-bg: #1a1b26; --d-ink: #c0caf5; --d-accent: #7aa2f7; --d-mute: 73%; }
+  [data-look=nord] { --d-bg: #2e3440; --d-ink: #eceff4; --d-accent: #88c0d0; --d-mute: 72%; --d-danger: #ff9a98; }
+  [data-look=solarized] { --d-bg: #002b36; --d-ink: #eee8d5; --d-accent: #53ace8; }
+  [data-look=gruvbox] { --d-bg: #282828; --d-ink: #ebdbb2; --d-accent: #ff831e; --d-mute: 72%; }
   * { box-sizing: border-box; }
   /* The main screen is for talking to Kkachi; what it may use is chosen in Kkachi Home, and the lamp is Kkachi's to
      light. The page fits the screen in either orientation and never scrolls. The talk button sits at the
@@ -130,7 +149,7 @@
   [hidden] { display: none !important; }
 
   /* the talk pad, at the centre of the screen, while this device's voice is open to Kkachi: hold to
-     talk, teal only while it is listening (DESIGN.md). Gone while the screen is a lamp */
+     talk, the accent only while it is listening (DESIGN.md). Gone while the screen is a lamp */
   #talk-area { grid-area: talk; position: relative; display: grid; place-items: center; }
   #pads { display: grid; grid-template-columns: var(--pad); }
   .pad {
@@ -166,7 +185,7 @@
   .sense svg { width: 20px; height: 20px; }
   .sense.off { color: var(--muted); opacity: .4; }
   .sense.busy { background: var(--line); }
-  .sense.listening { background: var(--accent-soft); color: var(--accent); } /* teal: listening */
+  .sense.listening { background: var(--accent-soft); color: var(--accent); } /* the accent: listening */
   /* the log: what was said here and what Kkachi did here, with the time, behind one button at the lower
      right, so the screen itself stays the pads. A dot on the button: something new since it was opened */
   #open-log { position: fixed; z-index: 5; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
@@ -277,9 +296,12 @@
 // and answered is not translated. (Kkachi Home does the same in src/web/i18n.js.)
 const LANG = localStorage.getItem("kkachi.lang") || (/^ko\b/i.test(navigator.language || "") ? "ko" : "en");
 document.documentElement.lang = LANG;
-const EN = {"연결됨":"Connected", "연결됨. 화면을 한 번 눌러 주세요":"Connected. Tap the screen once", "스피커":"Speaker", "조명":"Lamp", "비추는 중":"Lit", "켜짐":"On", "음성":"Voice", "카메라":"Camera", "소리 크기":"Sound level", "움직임 센서":"Motion sensors", "위치":"Location", "탭 필요":"Needs a tap", "권한 없음":"Not allowed", "지원 안 함":"Not supported", "듣는 중":"Listening", "에이전트에게 닫힘":"Closed to Kkachi", "닫힘":"Closed", "입력 상태: {list}. 눌러서 설정 열기":"Inputs: {list}. Tap for settings", "아직 없어요":"Nothing yet", "다시 연결하는 중":"Reconnecting", "까치에 다시 연결하는 중…":"Reconnecting to Kkachi…", "휴대폰 까치 앱의 설정 → 기기에서 이 기기를 허용해 주세요.":"Allow this device in Kkachi Home on your phone: the menu, Devices.", "이 기기는 연결이 해제됐어요. 다시 쓰려면 새로고침하세요.":"This device was removed. Reload to use it again.", "이 기기를 다른 창에서 열었어요. 여기서 쓰려면 새로고침하세요.":"This device was opened in another window. Reload to use it here.", "말하는 중":"Speaking", "까치가 말했어요":"Kkachi spoke", "찍는 중":"Taking a photo", "까치 홈에서 사진을 찍었어요 (저장 안 함)":"Kkachi Home took a photo (not kept)", "까치가 사진을 찍었어요 (저장 안 함)":"Kkachi took a photo (not kept)", "재는 중":"Measuring", "까치 홈에서 소리 크기를 쟀어요 (녹음 안 함)":"Kkachi Home measured the sound level (not recorded)", "까치가 소리 크기를 쟀어요 (녹음 안 함)":"Kkachi measured the sound level (not recorded)", "읽는 중":"Reading", "까치 홈에서 센서를 읽었어요":"Kkachi Home read the sensors", "까치가 센서를 읽었어요":"Kkachi read the sensors", "까치 홈에서 밝기를 쟀어요 (사진 안 남김)":"Kkachi Home measured the light (no photo kept)", "까치가 밝기를 쟀어요 (사진 안 남김)":"Kkachi measured the light (no photo kept)", "켜는 중":"Turning on", "끄는 중":"Turning off", "까치가 조명을 켰어요":"Kkachi turned the lamp on", "까치가 조명을 껐어요":"Kkachi turned the lamp off", "전했어요":"Sent", "잘 못 들었어요":"Didn't catch that", "누른 채로 말하고, 떼면 보내요":"Hold to talk, let go to send", "듣고 있어요. 떼면 보내요":"Listening. Let go to send", "보내는 중…":"Sending…", "마이크를 쓸 수 없어요. 브라우저 설정에서 허용해 주세요.":"The microphone is not allowed. Allow it in the browser's settings.", "마이크 준비됐어요. 다시 누른 채로 말하세요":"The microphone is ready. Hold again to talk", "까치에 전하지 못했어요. 다시 말해 주세요":"Could not reach Kkachi. Please say it again", "음성이 꺼져 있어요":"Voice is closed", "너무 늦게 도착해서 버렸어요. 다시 말해 주세요":"It arrived too late and was dropped. Please say it again", "들을 까치가 연결돼 있지 않아요":"No Kkachi is connected to hear it", "까치가 받지 못했어요":"Kkachi did not get it", "잘 못 들었어요. 다시 말해 주세요":"Didn't catch that. Please say it again", "연결하는 중…":"Connecting…", "이 기기를 어디에 둘지 이름을 붙여 주세요.":"Name this device after where it will be.", "까치 기기":"Kkachi Device", "새 기기":"New device", "이 기기의 음성이 까치에게 닫혀 있어요. 까치 홈의 기기에서 열 수 있어요.":"This device's voice is closed to Kkachi. Open it in Kkachi Home, Devices.", "새 버전이 있어요. 눌러서 새로고침":"A new version is here. Tap to reload", "이 기기는 화면 꺼짐을 막을 수 없어요. 설정에서 자동 잠금을 꺼 두세요.":"This device cannot keep its screen on. Turn off auto-lock in its settings.", "시작":"Start", "탭해서 시작":"Tap to start", "소리와 마이크를 쓰려면 화면을 한 번 눌러야 해요.":"Tap the screen once for sound and the microphone.", "기록":"Log", "완료":"Done", "이 기기에서 있었던 일 최근 50개예요. 페이지를 새로 열면 비워져요.":"The last 50 things that happened on this device. Opening the page again clears it.", "이 기기":"This device", "출력":"Outputs", "입력":"Inputs", "까치가 무엇을 쓸지는 까치 홈에서 정해요. 여기는 지금 상태만 보여 줘요. 음성이 까치에게 열려 있으면 화면 가운데에 누르고 말하는 버튼이 나와요.":"What Kkachi may use is chosen in Kkachi Home; this shows how things are. With Voice open to Kkachi, a hold-to-talk button sits in the middle of the screen.", "까치":"Kkachi", "설정":"Settings", "이 기기의 입력":"This device's inputs", "음성: 누르고 있는 동안 말하고, 떼면 보내요":"Voice: talk while you hold, let go to send", "이 기기 이름 (예: 거실)":"This device's name (e.g. Living room)", "이 기기 이름":"This device's name", "이 기기로 할 수 있는 것":"What this device can do", "불 꺼줘":"Turn off the light", "생각하는 중":"Thinking", "허용을 기다려요":"Waiting to be allowed", "연결 끊김":"Disconnected", "입력 상태: {list}":"Inputs: {list}"};
+const EN = {"연결됨":"Connected", "연결됨. 화면을 한 번 눌러 주세요":"Connected. Tap the screen once", "스피커":"Speaker", "조명":"Lamp", "비추는 중":"Lit", "켜짐":"On", "음성":"Voice", "카메라":"Camera", "소리 크기":"Sound level", "움직임 센서":"Motion sensors", "위치":"Location", "탭 필요":"Needs a tap", "권한 없음":"Not allowed", "지원 안 함":"Not supported", "듣는 중":"Listening", "에이전트에게 닫힘":"Closed to Kkachi", "닫힘":"Closed", "입력 상태: {list}. 눌러서 설정 열기":"Inputs: {list}. Tap for settings", "아직 없어요":"Nothing yet", "다시 연결하는 중":"Reconnecting", "까치에 다시 연결하는 중…":"Reconnecting to Kkachi…", "휴대폰 까치 앱의 기기 탭에서 이 기기를 허용해 주세요.":"Allow this device in Kkachi Home on your phone, in the Devices tab.", "이 기기는 연결이 해제됐어요. 다시 쓰려면 새로고침하세요.":"This device was removed. Reload to use it again.", "이 기기를 다른 창에서 열었어요. 여기서 쓰려면 새로고침하세요.":"This device was opened in another window. Reload to use it here.", "말하는 중":"Speaking", "까치가 말했어요":"Kkachi spoke", "찍는 중":"Taking a photo", "까치 홈에서 사진을 찍었어요 (저장 안 함)":"Kkachi Home took a photo (not kept)", "까치가 사진을 찍었어요 (저장 안 함)":"Kkachi took a photo (not kept)", "재는 중":"Measuring", "까치 홈에서 소리 크기를 쟀어요 (녹음 안 함)":"Kkachi Home measured the sound level (not recorded)", "까치가 소리 크기를 쟀어요 (녹음 안 함)":"Kkachi measured the sound level (not recorded)", "읽는 중":"Reading", "까치 홈에서 센서를 읽었어요":"Kkachi Home read the sensors", "까치가 센서를 읽었어요":"Kkachi read the sensors", "까치 홈에서 밝기를 쟀어요 (사진 안 남김)":"Kkachi Home measured the light (no photo kept)", "까치가 밝기를 쟀어요 (사진 안 남김)":"Kkachi measured the light (no photo kept)", "켜는 중":"Turning on", "끄는 중":"Turning off", "까치가 조명을 켰어요":"Kkachi turned the lamp on", "까치가 조명을 껐어요":"Kkachi turned the lamp off", "전했어요":"Sent", "잘 못 들었어요":"Didn't catch that", "누른 채로 말하고, 떼면 보내요":"Hold to talk, let go to send", "듣고 있어요. 떼면 보내요":"Listening. Let go to send", "보내는 중…":"Sending…", "마이크를 쓸 수 없어요. 브라우저 설정에서 허용해 주세요.":"The microphone is not allowed. Allow it in the browser's settings.", "마이크 준비됐어요. 다시 누른 채로 말하세요":"The microphone is ready. Hold again to talk", "까치에 전하지 못했어요. 다시 말해 주세요":"Could not reach Kkachi. Please say it again", "음성이 꺼져 있어요":"Voice is closed", "너무 늦게 도착해서 버렸어요. 다시 말해 주세요":"It arrived too late and was dropped. Please say it again", "들을 까치가 연결돼 있지 않아요":"No Kkachi is connected to hear it", "까치가 받지 못했어요":"Kkachi did not get it", "잘 못 들었어요. 다시 말해 주세요":"Didn't catch that. Please say it again", "연결하는 중…":"Connecting…", "이 기기를 어디에 둘지 이름을 붙여 주세요.":"Name this device after where it will be.", "까치 기기":"Kkachi Device", "새 기기":"New device", "이 기기의 음성이 까치에게 닫혀 있어요. 까치 홈의 기기에서 열 수 있어요.":"This device's voice is closed to Kkachi. Open it in Kkachi Home, Devices.", "새 버전이 있어요. 눌러서 새로고침":"A new version is here. Tap to reload", "이 기기는 화면 꺼짐을 막을 수 없어요. 설정에서 자동 잠금을 꺼 두세요.":"This device cannot keep its screen on. Turn off auto-lock in its settings.", "시작":"Start", "탭해서 시작":"Tap to start", "소리와 마이크를 쓰려면 화면을 한 번 눌러야 해요.":"Tap the screen once for sound and the microphone.", "기록":"Log", "완료":"Done", "이 기기에서 있었던 일 최근 50개예요. 페이지를 새로 열면 비워져요.":"The last 50 things that happened on this device. Opening the page again clears it.", "이 기기":"This device", "출력":"Outputs", "입력":"Inputs", "까치가 무엇을 쓸지는 까치 홈에서 정해요. 여기는 지금 상태만 보여 줘요. 음성이 까치에게 열려 있으면 화면 가운데에 누르고 말하는 버튼이 나와요.":"What Kkachi may use is chosen in Kkachi Home; this shows how things are. With Voice open to Kkachi, a hold-to-talk button sits in the middle of the screen.", "까치":"Kkachi", "설정":"Settings", "이 기기의 입력":"This device's inputs", "음성: 누르고 있는 동안 말하고, 떼면 보내요":"Voice: talk while you hold, let go to send", "이 기기 이름 (예: 거실)":"This device's name (e.g. Living room)", "이 기기 이름":"This device's name", "이 기기로 할 수 있는 것":"What this device can do", "불 꺼줘":"Turn off the light", "생각하는 중":"Thinking", "허용을 기다려요":"Waiting to be allowed", "연결 끊김":"Disconnected", "입력 상태: {list}":"Inputs: {list}"};
 const t = (ko, vars) => { let s = LANG === "en" ? EN[ko] ?? ko : ko; if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v)); return s; };
-fetch("/api/lang").then((r) => r.json()).then(({ lang }) => { if (lang && lang !== LANG) { localStorage.setItem("kkachi.lang", lang); location.reload(); } }).catch(() => {});
+// The theme too: kept for the next load, so the page opens in it.
+const useLook = (look) => { if (look) { document.documentElement.dataset.look = look; localStorage.setItem("kkachi.look", look); } };
+useLook(localStorage.getItem("kkachi.look"));
+fetch("/api/lang").then((r) => r.json()).then(({ lang, look }) => { useLook(look); if (lang && lang !== LANG) { localStorage.setItem("kkachi.lang", lang); location.reload(); } }).catch(() => {});
 if (LANG === "en") {
   const SKIP = "#lines, #answer, [translate=no]", ATTRS = ["aria-label", "placeholder", "title", "alt"];
   const swap = (v) => { const k = v.trim(); return k && EN[k] !== undefined ? v.replace(k, EN[k]) : null; };
@@ -358,7 +380,7 @@ function renderCaps() { renderSenses(); } // the strip under the talk pad shows 
 
 
 // The input environment at a glance on the main screen: an icon per input, dim when off, marked
-// while Kkachi uses it (teal while listening).
+// while Kkachi uses it (the accent while listening).
 const SENSES = ["talk", "camera", "sound", "sensors", "location"];
 function renderSenses() {
   const strip = $("senses");
@@ -510,7 +532,7 @@ async function onMessage(m) {
     store.set("token", m.token);
     $("name").textContent = m.name;
     allowed = m.type === "ready";
-    if (!allowed) status("휴대폰 까치 앱의 설정 → 기기에서 이 기기를 허용해 주세요.");
+    if (!allowed) status("휴대폰 까치 앱의 기기 탭에서 이 기기를 허용해 주세요.");
     showReady();
   }
   if (m.type === "forgotten") {

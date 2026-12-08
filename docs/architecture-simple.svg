@@ -5,8 +5,8 @@
       .pill { fill: #ffffff; stroke: #d5dbe1; stroke-width: 1.4; }
       .card { fill: #ffffff; stroke: #c9d1d8; stroke-width: 1.4; }
       .band { fill: #eef1f4; stroke: #c9d1d8; stroke-width: 1.4; }
-      .core { fill: #e6f3f1; stroke: #1f8a80; stroke-width: 2; }
-      .pi { fill: #ffffff; stroke: #1f8a80; stroke-width: 1.4; }
+      .core { fill: #f7ece8; stroke: #b74100; stroke-width: 2; } /* accent-soft and accent (까치, light) */
+      .pi { fill: #ffffff; stroke: #b74100; stroke-width: 1.4; }
       .name { font-size: 20px; font-weight: 800; fill: #1d232b; }
       .what { font-size: 14px; fill: #5a6470; }
       .client { font-size: 16px; font-weight: 700; fill: #1d232b; }

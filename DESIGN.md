@@ -1,28 +1,28 @@
 ---
 name: Kkachi
-description: Kkachi Home, a quiet text assistant that stays home and is called from anywhere.
+description: Kkachi Home, the home screen of a second brain that lives at home: your notes and your day at a glance, and a box to ask at the top.
 colors:
   bg: "oklch(0.992 0.002 240)"
-  surface: "oklch(0.962 0.005 240)"
-  line: "oklch(0.905 0.007 240)"
+  surface: "oklch(0.961 0.002 242)"
+  line: "oklch(0.907 0.003 244)"
   text: "oklch(0.22 0.012 250)"
-  muted: "oklch(0.49 0.014 250)"
-  accent: "oklch(0.54 0.105 192)"
-  accent-soft: "oklch(0.948 0.03 192)"
-  accent-ink: "oklch(0.99 0.004 192)"
-  danger: "oklch(0.53 0.17 35)"
+  muted: "oklch(0.482 0.009 249)"
+  accent: "oklch(0.535 0.165 42)"
+  accent-soft: "oklch(0.951 0.013 40)"
+  accent-ink: "oklch(0.992 0.002 240)"
+  danger: "oklch(0.52 0.2 25)"
   ok: "oklch(0.62 0.16 150)"
   bg-dark: "oklch(0.185 0.006 250)"
-  surface-dark: "oklch(0.235 0.008 250)"
-  line-dark: "oklch(0.31 0.01 250)"
+  surface-dark: "oklch(0.234 0.006 250)"
+  line-dark: "oklch(0.306 0.006 250)"
   text-dark: "oklch(0.94 0.005 250)"
-  muted-dark: "oklch(0.71 0.012 250)"
-  accent-dark: "oklch(0.76 0.095 190)"
-  accent-soft-dark: "oklch(0.3 0.045 192)"
-  accent-ink-dark: "oklch(0.2 0.03 192)"
-  danger-dark: "oklch(0.74 0.13 40)"
+  muted-dark: "oklch(0.713 0.005 250)"
+  accent-dark: "oklch(0.74 0.14 50)"
+  accent-soft-dark: "oklch(0.274 0.018 44)"
+  accent-ink-dark: "oklch(0.185 0.006 250)"
+  danger-dark: "oklch(0.74 0.15 22)"
   ok-dark: "oklch(0.76 0.16 150)"
-  raised-dark: "oklch(0.34 0.01 250)"
+  raised-dark: "oklch(0.336 0.006 250)"
   dim-dark: "oklch(0.1 0.005 250)"
 typography:
   headline:
@@ -139,40 +139,41 @@ components:
     rounded: "{rounded.field}"
     padding: "10px 12px"
     height: "44px"
-  menu-row:
-    textColor: "{colors.text}"
-    rounded: "{rounded.md}"
-    padding: "0 12px"
-    height: "48px"
+  tab-bar:
+    backgroundColor: "{colors.bg}"
+    textColor: "{colors.muted}"
+    height: "54px"
 ---
 
 # DESIGN.md: Kkachi web app
 
 <!-- impeccable:design-map -->
 Name: Kkachi
-Colors: primary: accent oklch(0.54 0.105 192); secondary: ok oklch(0.62 0.16 150); tertiary: danger oklch(0.53 0.17 35); neutral: bg oklch(0.992 0.002 240); neutral: surface oklch(0.962 0.005 240) (+3 more in the sidecar)
+Colors: primary: accent oklch(0.535 0.165 42) (홍시, ripe persimmon, in the default theme 까치; every theme is its page, ink and accent both ways, the rest mixed from them, in src/web/tokens.css); secondary: ok oklch(0.62 0.16 150); tertiary: danger oklch(0.52 0.2 25); neutral: bg oklch(0.992 0.002 240); neutral: surface oklch(0.961 0.002 242) (+3 more in the sidecar)
 Fonts: SUIT Variable (headline, title, body, label)
 Spacing: 8 8px, 10 10px, 12 12px, 14 14px, 16 16px, 20 20px, 24 24px
 Radius: sm 8px, field 12px, md 14px, composer 24px, pill 999px
-North Star: "The Quiet Text Assistant"
+North Star: "The Quiet Home Screen"
 Rules:
-- The Teal Means Listening Rule. Teal appears only when Kkachi is listening or has remembered something (and as the focus ring).
+- The Persimmon Means Listening Rule. The persimmon accent (까치밥, the 홍시 left on the tree for the magpie) appears only when Kkachi is listening or has remembered something, and as the focus ring and the tab in use. `danger` is a true red, kept apart from it. Another theme (외형 › 테마) brings its own accent; it keeps the same meaning.
+- The Mixed Theme Rule. A theme is three colours each way (page, ink, accent); surfaces, lines, muted words and the soft accent are mixed from them, never picked one by one, and every theme passes the contrast test light and dark, and on 리퀴드 글래스.
 - The Green Is a State Rule. `ok` green is a device's light, not a second accent.
+- The Shelf Colour Rule. The five shelf colours (`--shelf-*`, low chroma) name a note's shelf in the note graph and its legend only, nowhere else.
 - The Keep-All Rule. Korean breaks between words (`word-break: keep-all`); names that come from people (devices, conversations) may also break anywhere so they never overflow.
 - The Two Edges Rule. A screen's edge is 20px in (32px from 768px), a group's 14px inside its surface; what is seen lines up on them, while tap areas (44px at least) may run past.
 - The Lightness-Step Rule. Dark mode has no shadows; a thing above is a step lighter.
 Elevation:
 - Soft lift: 0 1px 2px oklch(0.2 0.02 250 / .12)
-- Menu edge: 1px 0 0 line, 12px 0 32px oklch(0.2 0.02 250 / .14)
+- Drag lift: 12px 0 32px oklch(0.2 0.02 250 / .14) with the soft lift, on a widget being dragged
 - Shadow: one soft elevation 0 1px 2px in light mode only; dark mode uses lightness steps.
 Don't:
 - Don't use the magpie beyond the app icon and logo; a full-screen magpie illustration was rejected as kitschy.
 - Don't play anything when the app opens or a conversation is restored.
 - Don't animate box-shadow: the voice halo is a scaled disc, so focus rings appear at once.
-- Don't put a bar under the composer; the conversation is the screen.
+- Don't put a bar under the composer; in the conversation, the conversation is the screen (홈, the first screen, is widgets: .impeccable/design-full.md, Screens).
 - Don't block pinch zoom (no `user-scalable=no`).
 Do:
-- Do keep teal for listening and remembering (The Teal Means Listening Rule).
+- Do keep persimmon for listening and remembering (The Persimmon Means Listening Rule).
 - Do make everything pressed at least 44px to tap, and line up what is seen on the two edges.
 - Do show disabled with colour and cursor (`line` and `muted`), never opacity alone.
 - Do animate only transform, opacity and colour, with `--ease-out`, and keep the fades under reduced motion.

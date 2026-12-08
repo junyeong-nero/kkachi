@@ -35,8 +35,18 @@ def on(color):
     return Image.fromarray(np.clip(px + (1 - alpha) * (c - BG), 0, 255).round().astype(np.uint8))
 
 
+def transparent():
+    # undo the blend with the ink: fg = BG + (px - BG) / alpha, then keep alpha as the alpha channel
+    a = np.maximum(alpha, 1e-6)
+    fg = np.where(alpha > 0, BG + (px - BG) / a, 0)
+    rgba = np.concatenate([np.clip(fg, 0, 255), alpha * 255], axis=2)
+    return Image.fromarray(rgba.round().astype(np.uint8), "RGBA")
+
+
 if __name__ == "__main__":
-    if sys.argv[2] == "sheet":
+    if sys.argv[2] == "transparent":  # transparent <path>
+        transparent().save(sys.argv[3])
+    elif sys.argv[2] == "sheet":
         cands = {
             "mist": (236, 240, 243), "mint": (206, 232, 226), "sky": (190, 216, 240),
             "sand": (238, 228, 210), "slate": (96, 112, 128), "teal": (40, 150, 140),

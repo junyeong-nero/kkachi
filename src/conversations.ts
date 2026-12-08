@@ -1,5 +1,5 @@
 // Kkachi Home's conversations, read from Pi's session files (data/pi-sessions, one JSONL file per
-// conversation). The app lists them in its menu and shows the open one again when it is reopened.
+// conversation). The app lists them on its 대화 tab and shows the open one again when it is reopened.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -8,6 +8,7 @@ export type PastTurn = {
   text: string;    // what was said, without the time and device header Kkachi put in front of it
   from?: string;   // the device it was said to, when not this app
   photos: number;  // photos sent with it (not kept: only how many)
+  notes?: string[]; // notes attached to it in the app ("이 노트로 대화")
   reply: string;   // Kkachi's last words in that turn (earlier ones were narration before a tool call)
   failed?: boolean;
 };
@@ -16,9 +17,9 @@ export type ConversationSummary = { id: string; title: string; t: string; turns:
 const ID = /^[\w.-]+$/; // a session file name without .jsonl: nothing that walks out of the folder
 
 // Every message Kkachi sends Pi starts "[지금: <time>]", then " [기기: <name>]" when it
-// was said to a device (src/turn.ts, src/bus.ts), then a new line and the words. Older sessions also
-// have ", 개인 정보: …" in the device mark.
-const HEADER = /^\[지금: [^\]\n]*\](?: \[기기: (.+?)(?:, 개인 정보: [^\]\n]*)?\])?[^\n]*\n?/;
+// was said to a device (src/turn.ts, src/bus.ts), then " [노트: <path>, <path>]" when notes were attached,
+// then a new line and the words. Older sessions also have ", 개인 정보: …" in the device mark.
+const HEADER = /^\[지금: [^\]\n]*\](?: \[기기: (.+?)(?:, 개인 정보: [^\]\n]*)?\])?(?: \[노트: ([^\]\n]*)\])?[^\n]*\n?/;
 
 export function turnsOf(jsonl: string): PastTurn[] {
   const turns: PastTurn[] = [];
@@ -35,6 +36,7 @@ export function turnsOf(jsonl: string): PastTurn[] {
       turns.push({
         t: e.timestamp, text: words.slice(head?.[0].length ?? 0).trim(),
         ...(head?.[1] ? { from: head[1] } : {}),
+        ...(head?.[2] ? { notes: head[2].split(", ") } : {}),
         photos: parts.filter((p) => p.type === "image").length, reply: "",
       });
     } else if (m.role === "assistant" && turns.length) {

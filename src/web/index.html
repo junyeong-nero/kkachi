@@ -12,6 +12,7 @@
 <link rel="icon" href="/favicon.png" type="image/png" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css" />
+<link rel="stylesheet" href="/tokens.css" />
 <title>까치 홈</title>
 <style>
   /* Hallmark · checked: 2026-11-25 · genre: modern-minimal (inferred) · shape: app screen
@@ -19,69 +20,7 @@
    * built: the project · redesign: polish · v2.0.0 */
   /* Hallmark · dismissed 3 · the stripe marks a quoted passage inside a Markdown reply, the usual sign of a quote */
   /* Hallmark · answered F23 · a private app reached only on the user's tailnet, never shared as a link */
-  /* Tokens: see DESIGN.md. Color in OKLCH; accent is the teal sheen of a magpie's wing. */
-  :root {
-    --bg: oklch(0.992 0.002 240);
-    --surface: oklch(0.962 0.005 240);
-    --line: oklch(0.905 0.007 240);
-    --text: oklch(0.22 0.012 250);
-    --muted: oklch(0.49 0.014 250);
-    --accent: oklch(0.54 0.105 192);
-    --accent-soft: oklch(0.948 0.03 192);
-    --accent-ring: oklch(0.54 0.105 192 / .35);
-    --accent-ink: oklch(0.99 0.004 192); /* icons and text on the accent */
-    --danger: oklch(0.53 0.17 35);
-    --ok: oklch(0.62 0.16 150); /* the green light: it can be used */
-    --button: var(--text);
-    --button-ink: var(--bg);
-    --shadow: 0 1px 2px oklch(0.2 0.02 250 / .12);
-    --raised: var(--bg); /* the chosen part of a segmented control: above its track */
-    --scrim: oklch(0.15 0.01 250 / .36);
-
-    --font: "SUIT Variable", "Apple SD Gothic Neo", sans-serif;
-    --scale: 1; /* text size setting (per device): body font size / 16px */
-    --t-sm: calc(13px * var(--scale)); --t-base: calc(16px * var(--scale));
-    --t-md: calc(19px * var(--scale)); --t-lg: calc(23px * var(--scale));   /* ratio 1.2 */
-    --r-sm: 8px; --r-md: 14px; --r-pill: 999px;
-    --ease-out: cubic-bezier(.22, 1, .36, 1);
-    --dur-fast: 120ms; --dur: 200ms;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme=light]) {
-      --bg: oklch(0.185 0.006 250);
-      --surface: oklch(0.235 0.008 250);
-      --line: oklch(0.31 0.01 250);
-      --text: oklch(0.94 0.005 250);
-      --muted: oklch(0.71 0.012 250);
-      --accent: oklch(0.76 0.095 190);
-      --accent-soft: oklch(0.3 0.045 192);
-      --accent-ring: oklch(0.76 0.095 190 / .4);
-      --accent-ink: oklch(0.2 0.03 192); /* the dark accent is light: ink on it is dark */
-      --danger: oklch(0.74 0.13 40);
-      --ok: oklch(0.76 0.16 150);
-      --shadow: none;
-      --raised: oklch(0.34 0.01 250);
-      --scrim: oklch(0.05 0 0 / .55);
-    }
-  }
-  /* dark chosen in 외형, whatever the phone says: the same tokens */
-  :root[data-theme=dark] {
-    --bg: oklch(0.185 0.006 250);
-    --surface: oklch(0.235 0.008 250);
-    --line: oklch(0.31 0.01 250);
-    --text: oklch(0.94 0.005 250);
-    --muted: oklch(0.71 0.012 250);
-    --accent: oklch(0.76 0.095 190);
-    --accent-soft: oklch(0.3 0.045 192);
-    --accent-ring: oklch(0.76 0.095 190 / .4);
-    --accent-ink: oklch(0.2 0.03 192); /* the dark accent is light: ink on it is dark */
-    --danger: oklch(0.74 0.13 40);
-    --ok: oklch(0.76 0.16 150);
-    --shadow: none;
-    --raised: oklch(0.34 0.01 250);
-    --scrim: oklch(0.05 0 0 / .55);
-    color-scheme: dark;
-  }
+  /* Tokens: /tokens.css (DESIGN.md), each colour light-dark(light, dark). */
 
   * { box-sizing: border-box; }
   html { touch-action: manipulation; } /* no double-tap zoom; pinching still zooms */
@@ -116,6 +55,71 @@
   }
 
   @media (display-mode: standalone) { body { padding-top: calc(16px + env(safe-area-inset-top)); } }
+
+  /* 리퀴드 글래스 (외형; its colours in tokens.css; data-glass on the page, and on a theme's preview in 테마
+     고르기). The page is the wall, lit by the accent's glow from two sides. What lies on it is glass: bg and
+     surface see through; each pane is lit along its rim (brightest along the top, where the light comes from,
+     a faint shade along the bottom), a sheen falls across its upper part, and it stands off the wall on a soft
+     shadow. On a phone the tab bar floats over the page as a thicker pane, the tab in use on a drop of glass
+     that runs from tab to tab (app.js); it and 홈's ask box blur what scrolls under them and, on Chromium,
+     bend it at their edges (looks.js). Pressed, glass gives a little and springs back. */
+  [data-glass] {
+    --rim: inset 0 1px 0 var(--edge), inset 0 0 0 1px light-dark(oklch(1 0 0 / .4), oklch(1 0 0 / .06)), inset 0 -1px 0 light-dark(oklch(0.3 0.02 250 / .07), oklch(0 0 0 / .3));
+    --sheen: linear-gradient(172deg, light-dark(oklch(1 0 0 / .6), oklch(1 0 0 / .08)), transparent 46%);
+    --lift: 0 1px 2px light-dark(oklch(0.3 0.02 250 / .06), oklch(0 0 0 / .22)), 0 10px 28px light-dark(oklch(0.3 0.02 250 / .09), oklch(0 0 0 / .34));
+    --spring: cubic-bezier(.3, 1.55, .5, 1); /* a release that overshoots a little and settles */
+  }
+  :root[data-glass] body {
+    background-color: var(--wall);
+    background-image: radial-gradient(75% 50% at 0% 16%, var(--glow), transparent), radial-gradient(70% 45% at 100% 74%, var(--glow), transparent);
+  }
+  :root[data-glass] .status-shield { background: var(--wall); }
+  [data-glass] :is(.group, .w-in, .ask, #compose, .hours, .segment) { background-image: var(--sheen); box-shadow: var(--rim), var(--lift); }
+  [data-glass] :is(.you, .kkachi, .pic, .w-devs button) { box-shadow: var(--rim); }
+  [data-glass] :is(.ask-dock, .w-edit, #tabs) { -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+  [data-glass] .ask-dock { background: transparent; }
+  [data-glass] :is(.w-in[role=button], #tabs button, .ask-photo, .ask-mic, .ask-send) { transition: scale 460ms var(--spring), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  [data-glass] :is(.w-in[role=button], #tabs button):active { scale: .96; }
+  [data-glass] :is(.w-in[role=button], #tabs button, .ask-photo, .ask-mic, .ask-send):active { transition-duration: 110ms; transition-timing-function: var(--ease-out); } /* pressed quickly, let go with a spring */
+  .tab-drop { display: none; }
+  @media (max-width: 1023.98px) {
+    [data-glass] #tabs {
+      position: fixed; z-index: 5; left: max(14px, calc(50% - 220px)); right: max(14px, calc(50% - 220px)); /* at most 440px, its tabs as wide as on the bar */
+      bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px)); padding: 4px; border-radius: 32px; background-image: var(--sheen);
+      box-shadow: var(--rim), 0 0 0 1px var(--line), 0 12px 36px light-dark(oklch(0.3 0.02 250 / .15), oklch(0 0 0 / .48));
+    }
+    [data-glass] #tabs button { position: relative; z-index: 1; min-height: 58px; border-radius: 28px; }
+    /* the drop: the tab in use sits on it; it runs to the next one, stretching on the way (app.js) */
+    [data-glass] .tab-drop {
+      display: block; position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 0; border-radius: 28px; pointer-events: none;
+      background: color-mix(in oklab, var(--accent) 13%, transparent); background-image: var(--sheen);
+      box-shadow: inset 0 1px 0 var(--edge), inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent);
+    }
+    [data-glass] :is([data-view=home], [data-view=chats], [data-view=devices], [data-view=notes]):not(.kb) .pane { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  }
+  [data-glass] .hold-menu { background: color-mix(in oklab, var(--raised) 80%, transparent); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+  /* on Chromium the floating tab bar and 홈's ask box also bend what is behind them along their edges (looks.js,
+     --lens), their frost thinner so it shows. The ask box takes the blur from its band, as a backdrop-filter on
+     the band would keep what is behind it from the box. */
+  @media (max-width: 1023.98px) {
+    [data-refract] #tabs { background-color: color-mix(in oklab, var(--bg) 45%, transparent); -webkit-backdrop-filter: var(--lens,) blur(3px) saturate(180%); backdrop-filter: var(--lens,) blur(3px) saturate(180%); } /* no lens yet: the frost alone */
+    /* what shows through is busier: the names and icons keep a soft halo of the page's colour */
+    [data-refract] #tabs button { text-shadow: 0 0 6px light-dark(oklch(1 0 0 / .9), oklch(0.15 0 0 / .9)); }
+    [data-refract] #tabs svg { filter: drop-shadow(0 0 3px light-dark(oklch(1 0 0 / .9), oklch(0.15 0 0 / .9))); }
+  }
+  [data-refract] .ask-dock { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* a wide 홈's band (above): frosted as the ask box's band is, which then has none (one inside another would see
+     nothing behind it); bending, the band is clear and the conversations frost themselves */
+  @container home (min-width: 960px) {
+    [data-glass] #dash .dash-top { background: transparent; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+    [data-glass] #dash .dash-top .ask-dock { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    [data-refract] #dash .dash-top { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    [data-refract] #dash .dash-top .resume { -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+  }
+  [data-refract] .ask-dock .ask { background-color: color-mix(in oklab, var(--surface) 60%, transparent); -webkit-backdrop-filter: var(--lens,) blur(8px) saturate(180%); backdrop-filter: var(--lens,) blur(8px) saturate(180%); }
+  @media (prefers-reduced-motion: reduce) { [data-glass] :is(.w-in[role=button], #tabs button):active { scale: none; } }
+  /* a theme's font for reading (tokens.css --look-prose): the titles, Kkachi's replies and the notes */
+  :is(.pane, .w-edit) h1, .md { font-family: var(--font-prose); }
   body.kb { --nav-space: 0px; }
   body.hw { --nav-space: var(--pill, 58px); } /* typing on a keyboard joined to an iPhone or iPad: clear of the pill iOS floats at the bottom (app.js) */
   .icon-btn {
@@ -127,10 +131,9 @@
   @media (hover: hover) { .icon-btn:hover { background: var(--surface); color: var(--text); } }
   .icon-btn:active { background: var(--line); color: var(--text); }
 
-  /* the conversation is the screen. Over it, from the left, the menu: the button at the top left, or a
-     swipe from the left edge (app.js), and it follows the finger. It is `bg` with a shadow on its edge
-     (a hairline in dark mode), over a scrim; open, the rest of the app is inert */
-  #top { width: 100%; max-width: 640px; margin: 0 auto; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; }
+  /* in the conversation, the conversation is the screen, with ‹ back (to the main page it was opened
+     from) and + over it */
+  #top { width: 100%; max-width: calc(var(--column) + 40px); margin: 0 auto; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; }
   /* the home, in the composer next to the photo button: reachable or not, and how many devices are on */
   #home {
     min-width: 0; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
@@ -149,55 +152,315 @@
   .hello p { margin: 6px 0 0; color: var(--muted); font-size: var(--t-base); line-height: 1.55; }
   .hello .name { display: block; margin-top: 12px; font-size: var(--t-md); font-weight: 700; }
   .kkachi .retry { align-self: flex-start; }
-  #menu {
-    position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: min(86%, 340px);
-    display: flex; flex-direction: column; background: var(--bg);
-    padding: max(16px, calc(8px + env(safe-area-inset-top))) 0 0;
-    box-shadow: 1px 0 0 var(--line), 12px 0 32px oklch(0.2 0.02 250 / .14);
-    transform: translateX(-100%); visibility: hidden;
-    transition: transform 280ms cubic-bezier(.32, .72, 0, 1), visibility 0s 280ms;
+  /* the tab bar: 홈, 대화, 기기, 노트, each an icon over its name; the one in use in `accent`. At the bottom
+     on the main pages only (on a page or in the conversation, back goes to them), not while typing */
+  #tabs { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 8px var(--nav-space); background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
+  #tabs button, .look-tabs button { /* .look-tabs: its picture in 테마 고르기 */
+    min-height: 54px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 0; border: 0; border-radius: var(--r-md);
+    background: transparent; color: var(--muted); font: inherit; font-size: var(--t-sm); font-weight: 600; cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
   }
-  body.menu #menu { transform: none; visibility: visible; transition: transform 280ms cubic-bezier(.32, .72, 0, 1); }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) #menu { box-shadow: 1px 0 0 var(--line); } }
-  :root[data-theme=dark] #menu { box-shadow: 1px 0 0 var(--line); }
-  #menu { word-break: keep-all; overflow-wrap: anywhere; } /* names break between words, also at 320px */
-  #scrim {
-    position: fixed; z-index: 29; inset: 0; background: var(--scrim);
-    opacity: 0; pointer-events: none; transition: opacity 280ms var(--ease-out);
+  #tabs svg, .look-tabs svg { width: 24px; height: 24px; }
+  #tabs [aria-current=page], .look-tabs [aria-current=page] { color: var(--accent); }
+  @media (hover: hover) { #tabs button:not([aria-current]):hover { color: var(--text); } }
+  @media (max-width: 1023.98px) {
+    /* wider than a phone (a tablet upright), the tabs keep their size together in the middle, as on an iPad */
+    #tabs, .look-tabs { grid-template-columns: repeat(4, minmax(0, 108px)); justify-content: center; }
+    body:not([data-view=home]):not([data-view=chats]):not([data-view=devices]):not([data-view=notes]) #tabs, body.kb #tabs { display: none; }
+    :is([data-view=home], [data-view=chats], [data-view=devices], [data-view=notes]):not(.kb) .pane { padding-bottom: 24px; } /* the bar keeps clear of the home indicator */
   }
-  body.menu #scrim { opacity: 1; pointer-events: auto; }
-  body.dragging :is(#menu, #scrim) { transition: none; } /* it follows the finger */
-  .menu-in { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-  .menu-foot { padding: 8px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-  /* a row of the menu itself: an icon and a word, the whole row to press */
-  .menu-row {
-    width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 12px; margin: 0;
-    border: 0; border-radius: var(--r-md); background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
-    transition: background-color var(--dur-fast) var(--ease-out);
+  /* 대화, 기기 and 노트: the bar of 홈 (its name, its button at the right), then the list */
+  .tab .main-top + .group { margin-top: 4px; }
+  :is(#note-search, .search-field) {
+    width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--r-md); border: 0;
+    background: var(--surface); color: var(--text); font: inherit; font-size: max(16px, var(--t-base)); /* 16px: iOS does not zoom in */
   }
-  .menu-row svg { width: 22px; height: 22px; color: var(--muted); }
-  @media (hover: hover) { .menu-row:hover { background: var(--surface); } }
-  .menu-row:active { background: var(--line); }
-  /* two tabs at the top of the menu: 기기 (기기 추가, then the devices) and 대화 (새 대화, then the history) */
-  #menu .menu-tabs { margin: 0 0 12px; display: inline-grid; grid-template-columns: repeat(2, 56px); } /* two icons: as wide as they need */
-  .menu-tabs svg { width: 22px; height: 22px; }
-  #menu[data-tab=chat] .menu-pane[data-tab=devices], #menu[data-tab=devices] .menu-pane[data-tab=chat] { display: none; }
-  .menu-pane > .group { margin-top: 8px; }
+  :is(#note-search, .search-field)::placeholder { color: var(--muted); }
+  /* a search field's clear button: a muted ×, not the browser's blue one */
+  input[type=search]::-webkit-search-cancel-button {
+    -webkit-appearance: none; width: 18px; height: 18px; cursor: pointer; background: var(--muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / 18px no-repeat;
+  }
+  #note-list > .group:first-child { margin-top: 12px; }
+  /* 노트's three ways to look: 목록 (search, then by shelf), 주제 (tags across shelves, then the topics on each
+     shelf) and 그래프 (notes.js) */
+  .notes-mode { margin: 0 0 12px; }
+  #tab-notes:not([data-mode=list]) .mode-list, #tab-notes:not([data-mode=topics]) .mode-topics, #tab-notes:not([data-mode=graph]) .mode-graph { display: none; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  #devices-body > .tag-row { margin-top: 12px; }
+  #devices-body > :is(.actions, .tag-row) + .group { margin-top: 20px; }
+  .tag-row .chip { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
+  .tag-row .chip small { font-size: inherit; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* the graph: notes as dots by shelf, sized by how linked they are; a link a line, the notes of a
+     topic a fainter dashed one. On `surface`, the names of the most linked always, the rest when near */
+  .graph { position: relative; height: min(64vh, 560px); min-height: 320px; border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+  .graph.small { height: 240px; min-height: 0; }
+  .graph svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .graph.small svg { touch-action: pan-y; cursor: default; }
+  .graph svg:active { cursor: grabbing; }
+  .graph line { stroke: var(--muted); stroke-opacity: .5; stroke-width: 1; }
+  .graph line.topic { stroke-opacity: .28; stroke-dasharray: 3 3; }
+  .graph .node { cursor: pointer; }
+  .graph .node circle { stroke: var(--surface); stroke-width: 1.5; }
+  .graph .node text { fill: var(--text); stroke: var(--surface); stroke-width: 3px; paint-order: stroke; text-anchor: middle; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out); }
+  .graph :is(.hub, .center) text, .graph svg.near text, .graph.small text, .graph .node.on text { opacity: 1; }
+  .graph .center circle { stroke: var(--text); stroke-width: 2.5; }
+  .graph svg.focus :is(.node:not(.on), line:not(.on)) { opacity: .25; }
+  .graph svg.focus line.on { stroke-opacity: .9; }
+  .s-projects circle { fill: var(--shelf-projects); } .s-areas circle { fill: var(--shelf-areas); } .s-resources circle { fill: var(--shelf-resources); }
+  .s-inbox circle { fill: var(--shelf-inbox); } :is(.s-archive, .s-other) circle { fill: var(--shelf-archive); }
+  .graph .fit { position: absolute; top: 6px; right: 6px; }
+  .graph-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: var(--t-sm); color: var(--muted); }
+  .graph-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .graph-legend i { width: 9px; height: 9px; border-radius: 50%; }
+  /* a note's page: 이 노트로 대화, its topic and its tags under the heading; its neighbours under the text */
+  .note-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }
+  .note-tools .play { margin: 0 4px 0 0; }
+  .note-tools .chip { min-height: 32px; }
+  /* notes a message is about: over the text box until sent, then over the words in your bubble */
+  .note-refs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip.note-ref { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+  .chip.note-ref span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip.note-ref svg { flex: none; width: 14px; height: 14px; }
+  #pinned { display: flex; padding: 10px 8px 2px; }
+  #pinned:empty { display: none; }
+  #pinned .chip { color: var(--text); background: var(--bg); padding-right: 2px; }
+  .unpin { position: relative; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; cursor: pointer; }
+  .unpin::before { content: ""; position: absolute; inset: -10px; } /* 44px to tap */ /* search results: no heading above them */
+  .note-row .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  /* a note opened: its title, where it is kept and when it changed, then its Markdown */
+  .note-body { margin-top: 4px; font-size: var(--t-base); line-height: 1.65; overflow-wrap: break-word; } /* not anywhere: a table's short first column would break inside its words */
+  .note-body h1, .note-body h2 { font-size: var(--t-md); margin-top: 1.6em; }
+  #top .back { margin: 0 0 0 4px; }
+  /* a memo: what is written, on `surface` like the search field; 저장 at its lower right */
+  .memo textarea {
+    display: block; width: 100%; min-height: 120px; padding: 12px 14px; border: 0; border-radius: var(--r-md); resize: vertical;
+    background: var(--surface); color: var(--text); font: inherit; font-size: max(16px, var(--t-base)); line-height: 1.55;
+  }
+  .memo textarea::placeholder { color: var(--muted); }
+  .memo .actions { margin-top: 10px; justify-content: flex-end; }
+  /* 홈, the first screen: widgets on a grid as on an iPhone's home screen, two cells across on a phone, three
+     when the grid is 480px wide and four from 640px (an iPad, a computer); a widget is small (one cell), wide
+     (two) or large (two by two). Held down, or with 편집, they shake: dragged to move, − to take one off, the
+     corner button for its size, + for more */
+  /* the bar at the top of a main page: its name, and its buttons at the right */
+  .main-top { display: flex; align-items: center; min-height: 56px; margin: 0 -10px; }
+  .main-top .play { margin: 0 10px; }
+  .pane .main-top h1 { margin: 0 auto 0 10px; }
+  .pane .main-top .icon-btn + h1 { margin-left: 2px; }
+  /* the top of 홈: a new conversation (the composer's card, its send button the only filled thing), kept
+     at the top on `bg` while 홈 scrolls under it, then the conversation going on and the earlier ones as rows */
+  .ask-dock { position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 4px 0 8px; }
+  .ask { display: grid; padding: 4px 6px 6px; border-radius: 24px; border: 1px solid var(--line); background: var(--surface); transition: border-color var(--dur-fast) var(--ease-out); }
+  .ask:has(textarea:focus) { border-color: var(--accent); }
+  .ask textarea {
+    width: 100%; min-height: 52px; resize: none; padding: 10px 10px 2px; border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: max(16px, var(--t-md)); line-height: 1.45; outline: none; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .ask textarea::placeholder { color: var(--muted); }
+  .ask textarea:focus-visible { box-shadow: none; } /* the card's border shows the focus */
+  .ask-tools { display: flex; gap: 6px; }
+  .ask-mic { margin-left: auto; }
+  .ask-photo { position: relative; }
+  .ask-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; } /* focusable, not visible */
+  .ask-photo:focus-within { box-shadow: 0 0 0 3px var(--accent-ring); }
+  .ask-photos { display: flex; gap: 8px; padding: 10px 10px 4px 4px; overflow-x: auto; } /* as #attachments */
+  .ask-photos:empty { display: none; }
+  .ask-photo, .ask-mic, .ask-send { flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--r-pill); display: grid; place-items: center; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out); }
+  .ask-photo { background: transparent; color: var(--text); }
+  .ask-mic { background: transparent; color: var(--text); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  @media (hover: hover) { :is(.ask-photo, .ask-mic):hover { background: var(--line); } }
+  .ask-send { background: var(--button); color: var(--button-ink); }
+  .ask-send:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
+  :is(.ask-photo, .ask-mic, .ask-send:not(:disabled)):active { scale: .94; }
+  @media (prefers-reduced-motion: reduce) { :is(.ask-photo, .ask-mic, .ask-send):active { scale: none; } }
+  .ask svg { width: 21px; height: 21px; }
+  .resume { margin-top: 4px; }
+  .resume[hidden] { display: none; }
+  /* a wide 홈 (six across): the ask box over four cells and the conversations over two, side by side and kept at
+     the top together, both as tall as the taller; narrower there is no band of its own and they stack as above.
+     By 홈's own width (and 테마 고르기's picture of it) */
+  .dash-top { display: contents; }
+  #dash-body, .look-in { container: home / inline-size; }
+  @media (min-width: 1112px) { #dash .pane-in { max-width: var(--column-wide); } } /* 88 + 64 + 960: six cells of 150px fit */
+  @container home (min-width: 960px) {
+    .dash-top { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .dash-top > :first-child { grid-column: span 4; align-self: stretch; display: grid; }
+    .dash-top .ask { align-content: space-between; } /* taller than its words: the buttons stay at its foot */
+    .dash-top > .resume { grid-column: span 2; margin: 0; }
+    .dash-top:not(:has(> .resume:not([hidden]))) > :first-child { grid-column: 1 / -1; } /* no conversations yet */
+    #dash .dash-top { position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 4px 0 8px; }
+    #dash .dash-top .ask-dock { position: static; padding: 0; background: none; }
+  }
+  .device.nav { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .device.nav .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .device.nav .pic { background: var(--bg); }
+  .dash-fit { container-type: inline-size; margin-top: 32px; }
+  /* 당겨서 새로고침 (home.js): a spinner waiting above 홈, uncovered as the page is drawn down. Its ticks come in one
+     by one, clockwise from the top (--p, how far); refreshing, it turns as an iOS spinner does, a step at a time,
+     the bright tick leading and the rest trailing (--o); done, it shrinks away. */
+  #dash { position: relative; }
+  .ptr { position: absolute; top: 0; left: 0; right: 0; height: 30px; display: grid; place-items: center; color: var(--muted); pointer-events: none; opacity: min(1, calc(var(--p, 0) * 1.6)); }
+  .ptr svg { width: 26px; height: 26px; transition: scale 260ms var(--ease-out); }
+  .ptr line { opacity: clamp(0, calc(var(--p, 0) * 12 - var(--i)), 1); }
+  .ptr.spin line { opacity: var(--o); }
+  .ptr.spin svg { animation: ptr-turn 900ms steps(12) infinite; }
+  .ptr.done { opacity: 0; transition: opacity 260ms var(--ease-out); }
+  .ptr.done svg { scale: .4; }
+  @keyframes ptr-turn { to { rotate: 360deg; } }
+  .dash-grid { --gap: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: calc((100cqw - var(--gap)) / 2); grid-auto-flow: dense; gap: var(--gap); }
+  /* by the grid's own width (.dash-fit), not the screen's: a cell stays about 150 to 235px across, on an iPad
+     mini or in Split View as on a phone or a computer */
+  @container (min-width: 480px) { .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: calc((100cqw - 2 * var(--gap)) / 3); } }
+  @container (min-width: 640px) { .dash-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: calc((100cqw - 3 * var(--gap)) / 4); } }
+  @container (min-width: 960px) { .dash-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: calc((100cqw - 5 * var(--gap)) / 6); } }
+  .w { position: relative; min-width: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .w-wide { grid-column: span 2; }
+  .w-large { grid-column: span 2; grid-row: span 2; }
+  .w-in {
+    height: 100%; overflow: hidden; border-radius: var(--r-md); background: var(--surface); padding: 14px; /* as the groups beside it */
+    display: flex; flex-direction: column; gap: 4px; transition: background-color var(--dur-fast) var(--ease-out);
+  }
+  .w-in[role=button] { cursor: pointer; }
+  @media (hover: hover) { .w-in[role=button]:hover { background: var(--line); } }
+  .w-in[role=button]:active { background: var(--line); }
+  .w-label { display: flex; align-items: center; gap: 6px; font-size: var(--t-sm); font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .w-label svg { flex: none; width: 16px; height: 16px; }
+  .w-big { font-size: calc(34px * var(--scale)); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .w-mid { font-size: var(--t-md); font-weight: 600; line-height: 1.3; }
+  .w-sub { font-size: var(--t-sm); color: var(--muted); line-height: 1.4; }
+  .w-clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .w-fill { flex: 1; min-height: 0; }
+  /* a pinned note's first lines (widgets/note.js), as many as its size holds */
+  .w-excerpt { margin-top: 6px; font-size: var(--t-sm); line-height: 1.5; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 3); overflow: hidden; }
+  .w-label span { overflow: hidden; text-overflow: ellipsis; }
+  .w-row { display: flex; gap: 14px; flex: 1; min-height: 0; }
+  .w-row > * { flex: 1; min-width: 0; }
+  .w-clock-words { flex: none; } .w-clock-words .w-big { white-space: nowrap; } /* a wide clock: the time on one line, the face in what is left */
+  /* a list shows whole rows only: one that does not fit under the others wraps into a column of its own, out of
+     sight (a cell is smaller on a narrow phone or three across) */
+  .w-list { display: flex; flex-flow: column wrap; align-content: flex-start; overflow: hidden; }
+  .w-list > * { flex: none; display: block; width: 100%; min-height: 36px; padding: 7px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .w-list > button { cursor: pointer; }
+  .w-list > :first-child { border-top: 0; }
+  .w-list .w-sub { margin-right: 6px; }
+  .w-hours { display: flex; justify-content: space-between; text-align: center; font-size: var(--t-sm); }
+  .w-hours span { display: grid; justify-items: center; gap: 4px; white-space: nowrap; }
+  .w-hours span span { display: block; } /* its words: a day's high and (muted) low on one line, not stacked */
+  .w-hours svg { width: 22px; height: 22px; }
+  .w-cond { display: flex; align-items: center; gap: 6px; }
+  .w-cond svg { width: 20px; height: 20px; flex: none; }
+  .w-face { display: block; width: 100%; height: 100%; }
+  /* the clock in digits: the date over a large time, 오전/오후 set small beside it */
+  .w-digital .w-big { font-size: calc(44px * var(--scale)); white-space: nowrap; }
+  .w-wide .w-digital .w-big { font-size: calc(64px * var(--scale)); }
+  .w-period { font-size: var(--t-md); font-weight: 600; color: var(--muted); letter-spacing: 0; margin: 0 4px; }
+  .w-small .w-digital .w-period { display: block; margin: 0; line-height: 1.4; } /* a small one: on its own line */
+  .w-clockface { padding: 10px; }
+  .w-devs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; min-height: 0; align-content: start; }
+  .w-devs button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 14px; background: var(--bg); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+  .w-devs .pic { width: 30px; height: 30px; background: var(--surface); }
+  .w-devs .pic svg { width: 16px; height: 16px; }
+  .w-devs .name { display: block; font-size: var(--t-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-devs .w-sub { display: block; overflow: hidden; text-overflow: ellipsis; } /* its state, cut short as its name is */
+  .w-devs .off { color: var(--muted); }
+  .w-dots { display: flex; gap: 5px; flex-wrap: wrap; }
+  .w-memo textarea { flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: max(16px, var(--t-base)); line-height: 1.5; }
+  .w-memo textarea::placeholder { color: var(--muted); }
+  .w-memo .play { align-self: flex-end; min-height: 36px; padding: 6px 16px; }
+  .w-empty { margin: auto 0; }
+  /* how a widget lays out what it shows (위젯 편집): the days across with their lows muted, or down with
+     each day's low to high on one scale; the next event large; the notes by shelf; a note's headings */
+  .w-lo { font-style: normal; color: var(--muted); }
+  .w-list > .w-range { display: grid; grid-template-columns: minmax(0, 1fr) 22px 34px minmax(48px, 88px) 34px; align-items: center; gap: 8px; }
+  .w-range svg { width: 20px; height: 20px; }
+  .w-range .w-sub { text-align: right; }
+  .w-range .bar { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
+  .w-range .bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--muted); }
+  .w-next { display: grid; gap: 2px; min-width: 0; }
+  .w-large .w-next { margin: 10px 0 6px; }
+  .w-large .w-next .w-mid { font-size: var(--t-lg); }
+  .w-next-side { display: flex; flex-direction: column; min-width: 0; }
+  .w-then { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-shelves { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 10px 12px; }
+  .w-wide .w-shelves { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .w-large .w-shelves { flex: none; margin: 12px 0 8px; }
+  .w-shelves > div { display: grid; gap: 2px; min-width: 0; }
+  .w-shelves .w-sub { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .w-shelves i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+  .w-sub-head { padding-left: 14px; }
+  /* editing: they shake; one held follows the finger and the others make room */
+  #dash.editing .w-in { pointer-events: none; }
+  #dash.editing .w { touch-action: none; cursor: grab; animation: jiggle 280ms ease-in-out infinite alternate; }
+  #dash.editing .w:nth-child(2n) { animation-delay: -140ms; animation-direction: alternate-reverse; }
+  @keyframes jiggle { from { rotate: -0.7deg; } to { rotate: 0.7deg; } }
+  .w.dragging { animation: none !important; z-index: 3; scale: 1.04; cursor: grabbing; }
+  .w.dragging .w-in { box-shadow: 12px 0 32px oklch(0.2 0.02 250 / .14), 0 1px 2px oklch(0.2 0.02 250 / .12); } /* the wide soft shadow and the soft lift (DESIGN.md, Elevation) */
+  @media (prefers-reduced-motion: reduce) { #dash.editing .w { animation: none; } .w.dragging { scale: none; } }
+  .w-remove, .w-size { display: none; position: absolute; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; place-items: center; }
+  #dash.editing :is(.w-remove, .w-size) { display: grid; }
+  .w-remove { top: -14px; left: -14px; }
+  .w-size { right: -14px; bottom: -14px; }
+  :is(.w-remove, .w-size) i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 4px oklch(0.2 0.02 250 / .3); }
+  .w-remove i { background: var(--muted); color: var(--button-ink); }
+  :is(.w-remove, .w-size) svg { width: 14px; height: 14px; }
+  /* held down: 홈 blurred behind, the widget lifted where it was, a menu under it (or over it) */
+  dialog.hold { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--text); overflow: hidden; }
+  dialog.hold::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: in-fade var(--dur) var(--ease-out); }
+  .hold .ghost { position: fixed; z-index: 1; scale: 1.03; border-radius: var(--r-md); box-shadow: 0 14px 36px oklch(0.15 0.02 250 / .22); transition: translate var(--dur) var(--ease-out); animation: lift var(--dur) var(--ease-out); }
+  @keyframes lift { from { scale: 1; box-shadow: none; } }
+  .hold-menu { position: fixed; z-index: 2; width: 250px; border-radius: var(--r-md); background: var(--raised); box-shadow: 0 14px 36px oklch(0.15 0.02 250 / .22), 0 0 0 1px var(--line); overflow: hidden; animation: menu-in var(--dur) var(--ease-out); }
+  @keyframes menu-in { from { opacity: 0; scale: .92; } }
+  .hold-menu > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: var(--t-base); text-align: left; cursor: pointer; }
+  .hold-menu > :first-child { border-top: 0; }
+  .hold-menu > button svg { flex: none; width: 20px; height: 20px; }
+  .hold-menu > .danger { color: var(--danger); }
+  .hold-menu button:active { background: var(--surface); }
+  @media (hover: hover) { .hold-menu button:hover { background: var(--surface); } }
+  .hold-sizes { display: flex; gap: 6px; padding: 8px; }
+  .hold-sizes button { flex: 1; min-height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: pointer; }
+  .hold-sizes button[aria-checked=true] { background: var(--surface); color: var(--text); }
+  .hold-sizes svg { width: 26px; height: 26px; }
+  /* 위젯 편집: a sheet from the bottom (in the middle on a wide screen), the widget as it will look on top */
+  .hold.editing { display: grid; align-items: end; justify-items: center; }
+  .hold.editing:not([open]) { display: none; }
+  .w-edit { width: 100%; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--bg); animation: sheet-in var(--dur) var(--ease-out); }
+  @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+  @media (min-width: 768px) { .hold.editing { align-items: center; } .w-edit { width: 440px; border-radius: 22px; } }
+  .w-edit:focus-visible { box-shadow: none; } /* it holds the focus when it opens; its choices show it */
+  .w-edit h1 { font-size: var(--t-lg); font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; margin: 0 0 16px; }
+  .w-edit h2 { font-size: var(--t-sm); font-weight: 600; color: var(--muted); margin: 22px 0 8px; } /* as 설정's group names */
+  .w-edit .actions { margin-top: 24px; }
+  .w-edit-preview { margin: 0 auto; width: min(100%, 340px); }
+  .w-edit-preview .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: calc((100cqw - var(--gap)) / 2); }
+  .w-edit-preview .w-small { grid-column: 1 / -1; justify-self: center; width: calc((100cqw - var(--gap)) / 2); }
+  @media (prefers-reduced-motion: reduce) { .hold .ghost, .hold-menu, .w-edit, dialog.hold::backdrop { animation: none; transition: none; } .hold .ghost { scale: none; } }
+  /* 위젯 추가: each widget not on 홈, shown at its size, with its sizes to choose */
+  .gallery-item { margin-top: 28px; }
+  .gallery-item .segment { margin: 12px 0; }
+  .gallery-item .actions { margin-top: 12px; }
+  .gallery-item .dash-grid { pointer-events: none; }
+  /* the weather and calendar pages */
+  .hours { display: flex; gap: 18px; overflow-x: auto; padding: 14px; border-radius: var(--r-md); background: var(--surface); scrollbar-width: none; }
+  .hours span { display: grid; justify-items: center; gap: 6px; flex: none; font-size: var(--t-sm); }
+  .hours svg, .device .wx svg { width: 24px; height: 24px; }
+  .now-weather { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; }
+  .now-weather svg { width: 48px; height: 48px; }
+  .now-weather .w-big { font-size: calc(48px * var(--scale)); }
+  .event-time { flex: none; min-width: 64px; font-size: var(--t-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .device.event { grid-template-columns: auto minmax(0, 1fr); }
+  button.chip { font: inherit; font-size: var(--t-sm); background: transparent; cursor: pointer; }
+  @media (hover: hover) { button.chip:hover { color: var(--text); border-color: var(--muted); } button.chip.changed:hover { color: var(--accent); } }
   .conv.current .name { font-weight: 600; }
-  #menu .menu-pane h2 { margin-top: 20px; }
-  #menu:focus { box-shadow: none; } /* focus is put on the menu when it opens: no ring round all of it */
-  #menu .device { padding: 10px 12px; gap: 10px; }
-  #menu .pic { width: 32px; height: 32px; }
-  /* a page opened from the menu comes 12px from the right. Nothing plays when the app opens. Reduced
-     motion: the fade only, and the menu appears without sliding */
+  /* a page comes 12px from the right; going back, what it was opened from comes 12px from the left.
+     Nothing plays when the app opens or a tab is pressed. Reduced motion: the fade only */
   @keyframes in-fade { from { opacity: 0; } }
   @keyframes in-forward { from { opacity: 0; transform: translateX(12px); } }
-  @keyframes in-back { from { opacity: 0; transform: translateX(-12px); } } /* desktop: back to the conversation, the mirror of a page coming in */
+  @keyframes in-back { from { opacity: 0; transform: translateX(-12px); } } /* the mirror of a page coming in */
   .in-forward { animation: in-forward 260ms var(--ease-out); }
   .in-back { animation: in-back 260ms var(--ease-out); }
   @media (prefers-reduced-motion: reduce) {
     .in-forward, .in-back { animation: in-fade var(--dur) var(--ease-out); }
-    #menu, body.menu #menu { transition: none; }
   }
   /* small motion, only for what just happened (nothing plays for a restored conversation):
      a message sent rises in, Kkachi's bubble a beat after it; a new conversation fades the old one out
@@ -220,8 +483,8 @@
     :is(.icon-btn, #photo, #mic, #send, #home):active { scale: none; }
   }
   .pane { word-break: keep-all; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px calc(24px + var(--nav-space)); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-  .pane-in { max-width: 640px; margin: 0 auto; }
-  body:not([data-view=chat]) :is(#top, #log, #dock), body:not([data-view=device]):not([data-view=add]) #devices, body:not([data-view=settings]) #settings { display: none; }
+  .pane-in { max-width: var(--column); margin: 0 auto; } /* one column on every screen: a page's edges stay put going from tab to tab */
+  body:not([data-view=chat]) :is(#top, #log, #dock), body:not([data-view=device]):not([data-view=add]):not([data-view=note]):not([data-view=topic]):not([data-view=memo]):not([data-view=weather]):not([data-view=calendar]):not([data-view=widgets]) #devices, body:not([data-view=home]) #dash, body:not([data-view=chats]) #tab-chats, body:not([data-view=devices]) #tab-devices, body:not([data-view=notes]) #tab-notes, body:not([data-view=settings]) #settings { display: none; }
   .conv .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 400; overflow-wrap: anywhere; }
 
   /* transcript */
@@ -230,7 +493,7 @@
     padding: 4px 20px 8px; display: flex; flex-direction: column; gap: 28px;
     scrollbar-width: thin; scrollbar-color: var(--line) transparent;
   }
-  .turn { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 640px; margin: 0 auto; }
+  .turn { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: var(--column); margin: 0 auto; }
   /* chat bubbles: yours a light gray fill on the right, Kkachi's outlined on the left */
   .you, .kkachi {
     max-width: 85%; padding: 10px 14px; font-size: var(--t-base); line-height: 1.55;
@@ -332,7 +595,7 @@
   .switch:focus-visible i { box-shadow: 0 0 0 3px var(--accent-ring); }
   .switch:disabled { opacity: .4; cursor: default; } /* cannot work now (설정, 노트 with no repository) */
   .switch[aria-checked=true] i { background: var(--text); }
-  .switch[aria-checked=true] i::after { transform: translateX(16px); background: var(--bg); }
+  .switch[aria-checked=true] i::after { transform: translateX(16px); background: var(--button-ink); }
   @media (prefers-reduced-motion: reduce) { .switch i::after { transition: none; } }
   .back {
     display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: 8px 0 -16px -10px; padding: 0 12px 0 6px;
@@ -354,7 +617,7 @@
 
   /* composer: one text box for typing and dictation (the mic drops words into it to check first).
      The bar at the bottom carries the home-indicator inset; with the keyboard up the text box sits on it */
-  #dock { width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 16px calc(8px + var(--nav-space)); }
+  #dock { width: 100%; max-width: calc(var(--column) + 40px); margin: 0 auto; padding: 8px 16px calc(8px + var(--nav-space)); } /* the card 4px past the bubbles each side */
   #status { font-size: var(--t-sm); color: var(--muted); text-align: center; margin: 0 0 8px; line-height: 1.4; }
   #status:empty { display: none; }
   body[data-state=recording] #status { color: var(--accent); font-weight: 600; }
@@ -447,13 +710,23 @@
   .cats { margin-top: 20px; }
   .cat h1 { margin: 14px 0 0; }
   .cat .lede { margin-top: 6px; }
-  #settings h2, #menu h2 { letter-spacing: 0; line-height: inherit; font-size: var(--t-sm); font-weight: 600; color: var(--muted); margin: 24px 0 8px; }
+  #settings h2, .tab h2 { letter-spacing: 0; line-height: inherit; font-size: var(--t-sm); font-weight: 600; color: var(--muted); margin: 24px 0 8px; }
   .note { font-size: var(--t-sm); color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
   .group { background: var(--surface); border-radius: var(--r-md); overflow: hidden; }
-  .voice { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
-  .voice + .voice { border-top: 1px solid var(--line); }
-  .voice input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
-  .voice .name { font-size: var(--t-base); font-weight: 600; }
+  /* one of a list to choose (a voice, the weather's place): a radio, its name and a line under it. An
+     action among them (이 기기의 위치로) has its icon where the radio is */
+  :is(.voice, .pick) { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+  :is(.voice, .pick) + :is(.voice, .pick) { border-top: 1px solid var(--line); }
+  :is(.voice, .pick) input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+  :is(.voice, .pick) .name { font-size: var(--t-base); font-weight: 600; }
+  :is(.voice, .pick) .sub { display: block; font-size: var(--t-sm); color: var(--muted); margin-top: 2px; }
+  .pick { grid-template-columns: auto 1fr; }
+  button.pick { width: 100%; border: 0; background: none; color: var(--text); font: inherit; text-align: left; transition: background-color var(--dur-fast) var(--ease-out); }
+  button.pick:active { background: var(--line); }
+  .pick svg { width: 18px; height: 18px; color: var(--muted); }
+  #widget-settings .search-field { margin-top: 12px; }
+  #widget-settings .found { margin-top: 8px; }
+  #widget-settings .form { padding-top: 14px; } /* no heading above its field, as in a 연결 form */
   /* rows that hold a control: a small two-way segment, or a slider between the name and its value */
   .segment.mini { min-width: 168px; }
   .segment.mini label { min-height: 40px; font-size: var(--t-sm); }
@@ -474,6 +747,104 @@
   output { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--t-sm); }
   .segment { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-radius: var(--r-md); padding: 3px; }
   .segment.two { grid-template-columns: repeat(2, 1fr); }
+  /* 외형 › 테마: each theme as a small page in its own colours and font (data-look), the one in use ringed;
+     pressed, it gives a little and 테마 고르기 grows out of it (looks.js) */
+  .looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+  @media (min-width: 600px) { .looks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .look { display: grid; gap: 6px; justify-items: center; padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-sm); color: var(--muted); text-align: center; cursor: pointer; }
+  .look:focus-visible { box-shadow: none; } /* the ring goes round the small page */
+  .look-stage {
+    width: 100%; aspect-ratio: 5 / 4; display: grid; grid-template-rows: auto 1fr; gap: 7px; padding: 10px; border-radius: var(--r-md);
+    background: var(--bg); color: var(--text); font-family: var(--font-prose); box-shadow: 0 0 0 1px var(--line);
+    transition: box-shadow var(--dur-fast) var(--ease-out), scale 420ms cubic-bezier(.3, 1.55, .5, 1), translate var(--dur) var(--ease-out);
+  }
+  .look:active .look-stage { scale: .95; transition-duration: var(--dur-fast); }
+  @media (hover: hover) { .look:hover .look-stage { translate: 0 -2px; } }
+  @media (prefers-reduced-motion: reduce) { .look:active .look-stage { scale: none; } .look:hover .look-stage { translate: none; } }
+  .look-aa { display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 600; line-height: 1; }
+  .look-aa i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .look-card { display: grid; align-content: center; gap: 5px; padding: 8px; border-radius: 8px; background: var(--surface); }
+  .look-card i { height: 4px; border-radius: 2px; background: var(--muted); opacity: .6; }
+  .look-card i + i { width: 70%; }
+  .look-card b { width: 45%; height: 6px; border-radius: 3px; background: var(--accent); }
+  .look[aria-current] { color: var(--text); font-weight: 600; }
+  .look[aria-current] .look-stage { box-shadow: 0 0 0 2px var(--accent); }
+  .look:focus-visible .look-stage { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-ring); }
+  #glass-group { margin-top: 20px; }
+  /* 테마 고르기 (looks.js): the themes full screen, one after another, as an iPhone's wallpapers are chosen. Each
+     page is a window (clip-path) onto 홈 fixed to the screen in that theme, so a swipe passes the next theme over
+     the same widgets. Over the pages, coloured by the theme under the finger (data-look on the dialog): 취소,
+     the names following the finger with each theme's colours, 적용; at the bottom, light or dark and a dot
+     for each theme, the one shown drawn out; at the sides on a computer, the one before and after. */
+  dialog.looker { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: transparent; color: var(--text); }
+  dialog.looker::backdrop { background: transparent; }
+  dialog.looker:focus-visible { box-shadow: none; } /* it holds the focus as a whole; its buttons show theirs */
+  .looker-pages { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+  .looker-pages::-webkit-scrollbar { display: none; }
+  .look-page { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; clip-path: inset(0); }
+  .look-screen { position: fixed; inset: 0; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--t-base); word-break: keep-all; }
+  .look-page[data-glass] .look-screen {
+    background-color: var(--wall);
+    background-image: radial-gradient(75% 50% at 0% 16%, var(--glow), transparent), radial-gradient(70% 45% at 100% 74%, var(--glow), transparent);
+  }
+  .look-in { max-width: calc(var(--column) + 40px); margin: 0 auto; padding: calc(124px + env(safe-area-inset-top)) 20px 0; } /* as .pane and .pane-in: 홈 as wide as it is */
+  @media (min-width: 768px) { .look-in { max-width: calc(var(--column) + 64px); padding-inline: 32px; } }
+  @media (min-width: 1112px) { .look-in { max-width: calc(var(--column-wide) + 64px); } } /* a wide 홈, as #dash .pane-in */
+  .look-in .resume { display: none; } /* the conversations only where they sit beside the ask box */
+  @container home (min-width: 960px) { .look-in .resume:not([hidden]) { display: block; } }
+  .look-ph { min-height: 44px; padding: 8px 10px 4px; color: var(--muted); font-size: max(16px, var(--t-base)); line-height: 1.45; }
+  .look-ask .ask-send { background: var(--line); color: var(--muted); }
+  .look-in .dash-fit { margin-top: 24px; }
+  .look-tabs { position: absolute; left: 0; right: 0; bottom: 0; display: grid; padding: 0 8px max(8px, env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -1px 0 var(--line); } /* its columns as #tabs */
+  .look-page[data-glass] .look-tabs { -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+  @media (max-width: 1023.98px) { /* the floating glass bar, as #tabs */
+    .look-page[data-glass] .look-tabs {
+      left: max(14px, calc(50% - 220px)); right: max(14px, calc(50% - 220px)); bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px)); padding: 4px; border-radius: 32px; background-image: var(--sheen);
+      box-shadow: var(--rim), 0 0 0 1px var(--line), 0 12px 36px light-dark(oklch(0.3 0.02 250 / .15), oklch(0 0 0 / .48));
+    }
+    .look-page[data-glass] .look-tabs button { min-height: 58px; border-radius: 28px; }
+    .look-page[data-glass] .look-tabs [aria-current] { background: color-mix(in oklab, var(--accent) 13%, transparent); box-shadow: inset 0 1px 0 var(--edge); }
+  }
+  .looker-top { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; padding: calc(14px + env(safe-area-inset-top)) 16px 0; pointer-events: none; }
+  .looker-top > button { pointer-events: auto; }
+  :is(.looker-cancel, .looker-set) {
+    min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--t-base); font-weight: 600; cursor: pointer;
+    transition: background-color 320ms var(--ease-out), color 320ms var(--ease-out), box-shadow 320ms var(--ease-out), scale 420ms cubic-bezier(.3, 1.55, .5, 1);
+  }
+  :is(.looker-cancel, .looker-set):active { scale: .94; transition-duration: var(--dur-fast); }
+  .looker-cancel { justify-self: start; color: var(--text); background: color-mix(in oklab, var(--surface) 82%, transparent); box-shadow: 0 0 0 1px var(--line); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); }
+  .looker-set { justify-self: end; background: var(--button); color: var(--button-ink); }
+  .looker-names { position: relative; width: min(48vw, 240px); height: 58px; }
+  .looker-name { position: absolute; inset: 0; display: grid; justify-items: center; align-content: start; gap: 8px; color: var(--text); will-change: transform, opacity; }
+  .looker-name b { font-family: var(--font-prose); font-size: var(--t-md); font-weight: 700; line-height: 1.25; white-space: nowrap; }
+  .looker-name span { display: flex; gap: 6px; }
+  .looker-name i { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+  .looker-bottom {
+    position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(86px + env(safe-area-inset-bottom)); width: fit-content; margin: 0 auto; display: flex; align-items: center; gap: 2px; padding: 2px 10px 2px 2px;
+    border-radius: var(--r-pill); background: color-mix(in oklab, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
+    box-shadow: 0 0 0 1px var(--line), 0 8px 24px light-dark(oklch(0.3 0.02 250 / .12), oklch(0 0 0 / .4)); transition: background-color 320ms var(--ease-out), box-shadow 320ms var(--ease-out);
+  }
+  .looker-mode { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text); display: grid; place-items: center; cursor: pointer; transition: color 320ms var(--ease-out); }
+  .looker-mode svg { width: 20px; height: 20px; }
+  .looker-dots { display: flex; align-items: center; }
+  .looker-dots button { height: 44px; padding: 0 2.5px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+  .looker-dots i { display: block; width: 6px; height: 6px; border-radius: 3px; background: var(--text); opacity: .3; transition: background-color 320ms var(--ease-out); }
+  .looker-side { display: none; position: absolute; z-index: 2; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border: 0; border-radius: 50%; color: var(--text); background: color-mix(in oklab, var(--surface) 82%, transparent); box-shadow: 0 0 0 1px var(--line); place-items: center; cursor: pointer; transition: opacity var(--dur) var(--ease-out), background-color 320ms var(--ease-out); }
+  .looker-side:disabled { opacity: 0; pointer-events: none; }
+  .looker-side.prev { left: 20px; } .looker-side.next { right: 20px; }
+  @media (hover: hover) and (pointer: fine) { .looker-side { display: grid; } }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* said, not seen */
+  @media (min-width: 1024px) { /* a computer: 홈 beside the rail, as the app is (body's --side), and what is over it beside the rail too */
+    .look-screen { padding-left: var(--side); }
+    .look-tabs { top: 0; right: auto; width: var(--side); grid-template-columns: none; grid-auto-rows: 64px; align-content: start; gap: 4px; padding: calc(16px + env(safe-area-inset-top)) 8px 0; box-shadow: 1px 0 0 var(--line); }
+    .looker-top, .looker-bottom { left: var(--side); }
+    .looker-side.prev { left: calc(var(--side) + 20px); }
+    .looker-bottom { bottom: 28px; }
+  }
+  /* light or dark, changed: the colours cross over rather than jump */
+  .looker.flipping :is(.look-screen, .look-screen *, .looker-name *, .looker-top button, .looker-bottom, .looker-mode, .looker-dots i, .looker-side) {
+    transition: background-color 460ms var(--ease-out), color 460ms var(--ease-out), border-color 460ms var(--ease-out), box-shadow 460ms var(--ease-out) !important;
+  }
   .segment label { min-height: 44px; display: grid; place-items: center; padding: 4px 2px; border-radius: 11px; font-size: var(--t-base); cursor: pointer; color: var(--muted); }
   .segment input { position: absolute; opacity: 0; pointer-events: none; }
   .segment label:has(input:checked) { background: var(--raised); color: var(--text); box-shadow: var(--shadow); }
@@ -520,7 +891,7 @@
 
   #toast {
     position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%);
-    background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: var(--r-sm); font-size: var(--t-sm);
+    background: var(--text); color: var(--button-ink); padding: 8px 14px; border-radius: var(--r-sm); font-size: var(--t-sm);
     opacity: 0; transition: opacity var(--dur) var(--ease-out); pointer-events: none; z-index: 10;
   }
   #toast { translate: 0 -8px; transition: opacity var(--dur) var(--ease-out), translate var(--dur) var(--ease-out); } /* it comes down from the top edge */
@@ -530,36 +901,36 @@
   body.debug #diag { display: block; }
 
   /* by width (.impeccable/design-full.md, Screens by width). Below 768px, the phone: everything above.
-     A tablet, from 768px: the menu still slides in over the conversation; the column is wider, with more
-     room at its sides. A computer, from 1024px: the menu stays at the left as a sidebar (no scrim, no
-     swipe, no menu button) and a page opens beside it. The motion is the same at every width */
+     A tablet, from 768px: more room at the column's sides (32px), your bubble at most 75%. A computer, from
+     1024px: the tab bar is a rail at the left on every screen, each tab an icon over its name. The column is
+     one width on every screen (--column), and 홈's grid finds its columns by its own width (2, 3 or 4). The
+     motion is the same at every width */
   @media (min-width: 768px) {
-    #top { max-width: 784px; padding: 0 20px; }
+    #top { max-width: calc(var(--column) + 64px); padding: 0 20px; }
     #log { padding-inline: 32px; }
-    .turn { max-width: 720px; }
     .you { max-width: 75%; }
-    #dock { max-width: 784px; padding-inline: 28px; }
+    #dock { max-width: calc(var(--column) + 64px); padding-inline: 28px; }
     .pane { padding-inline: 32px; }
   }
   @media (min-width: 1024px) {
-    body { --side: 300px; padding-left: var(--side); }
-    #menu { width: var(--side); transform: none; visibility: visible; transition: none; box-shadow: 1px 0 0 var(--line); }
-    #scrim, #open-menu { display: none; }
-    #new-chat { margin-left: auto; }
-    #toast { left: calc(50% + var(--side) / 2); } /* over the page, not over the sidebar */
-    /* the sidebar shows where you are: the page open beside it */
-    #menu .menu-row[aria-current=page] { background: var(--surface); }
-    #menu button.device[aria-current=page] { background: var(--line); }
+    body { --side: 88px; padding-left: var(--side); }
+    #tabs {
+      position: fixed; top: 0; bottom: 0; left: 0; width: var(--side); grid-template-columns: none; grid-auto-rows: 64px; align-content: start; gap: 4px;
+      padding: calc(16px + env(safe-area-inset-top)) 8px 0; box-shadow: 1px 0 0 var(--line);
+    }
+    @media (hover: hover) { #tabs button:hover { background: var(--surface); } }
+    #toast { left: calc(50% + var(--side) / 2); } /* over the page, not over the rail */
   }
 </style>
 </head>
-<body data-state="idle" data-view="chat">
+<body data-state="idle" data-view="home">
 <div class="status-shield" aria-hidden="true"></div>
 
-<!-- the conversation: the menu button, the transcript and the composer (app.js) -->
+<!-- the conversation: back to 홈 as every page goes back, the transcript and the composer (app.js). The menu:
+     a swipe from the left edge on a phone, beside it on a computer -->
 <header id="top">
-  <button type="button" class="icon-btn" id="open-menu" aria-label="메뉴 열기">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+  <button type="button" class="back" id="open-home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>홈</span>
   </button>
   <button type="button" class="icon-btn" id="new-chat" aria-label="새 대화">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -567,12 +938,38 @@
 </header>
 <main id="log" aria-live="polite"></main>
 
-<!-- a device opened from the menu, or adding one (app.js) -->
+<!-- 홈, the first screen: widgets (app.js) -->
+<main id="dash" class="pane"><div class="pane-in" id="dash-body"></div></main>
+
+<!-- 대화, 기기 and 노트: the main pages beside 홈, each a tab of the bar (app.js) -->
+<main id="tab-chats" class="pane tab"><div class="pane-in">
+  <div class="main-top"><h1>대화</h1><button type="button" class="play" id="new-conversation">새 대화</button></div>
+  <div class="group" id="chat-list"><div class="loading">불러오는 중…</div></div>
+</div></main>
+<main id="tab-devices" class="pane tab"><div class="pane-in">
+  <div class="main-top"><h1>기기</h1><button type="button" class="play" id="add-device">기기 추가</button></div>
+  <div class="group" id="device-list"><div class="loading">불러오는 중…</div></div>
+</div></main>
+<main id="tab-notes" class="pane tab" data-mode="list"><div class="pane-in">
+  <div class="main-top"><h1>노트</h1><button type="button" class="play" id="new-memo">메모 쓰기</button></div>
+  <div class="segment notes-mode" role="radiogroup" aria-label="노트 보기">
+    <label><input type="radio" name="notes-mode" value="list">목록</label><label><input type="radio" name="notes-mode" value="topics">주제</label><label><input type="radio" name="notes-mode" value="graph">그래프</label>
+  </div>
+  <div class="mode-list">
+    <input type="search" id="note-search" placeholder="노트 검색" aria-label="노트 검색" enterkeyhint="search" autocomplete="off">
+    <div id="note-list"><div class="loading">불러오는 중…</div></div>
+  </div>
+  <div class="mode-topics" id="notes-topics"><div class="loading">불러오는 중…</div></div>
+  <div class="mode-graph" id="notes-graph"><div class="loading">불러오는 중…</div></div>
+</div></main>
+
+<!-- a device opened from 기기 or 홈, adding one, a note, a memo, the weather, the calendar, or 위젯 추가 (app.js) -->
 <main id="devices" class="pane"><div class="pane-in" id="devices-body"></div></main>
 
 <footer id="dock">
   <div id="status" role="status"></div>
   <form id="compose" autocomplete="off">
+    <div id="pinned"></div>
     <div id="attachments"></div>
     <textarea id="say" rows="1" placeholder="메시지를 입력하세요" enterkeyhint="send" aria-label="메시지"></textarea>
     <div class="tools">
@@ -593,12 +990,12 @@
 <div id="toast" role="status"></div>
 <div id="diag"></div>
 
-<!-- 설정, opened from the menu -->
+<!-- 설정, opened from 홈's gear -->
 <section id="settings" class="pane">
   <div class="pane-in" id="settings-body">
     <!-- the categories; one opened shows only its own settings (app.js: #settings[data-cat]) -->
     <div class="cat-home">
-      <button type="button" class="back" id="settings-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span class="back-to">메뉴</span></button>
+      <button type="button" class="back" id="settings-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span class="back-to">홈</span></button>
       <div class="title-row">
         <h1>설정</h1>
       </div>
@@ -608,6 +1005,7 @@
         <button type="button" class="device item cat-row" data-cat="voice"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4zM16.5 8.5a5 5 0 0 1 0 7"/></svg></span><span><span class="name">음성</span><span class="sub" id="sum-voice"></span></span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="device item cat-row" data-cat="model"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7h8v10H8zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h5M3 14h5M16 10h5M16 14h5"/></svg></span><span><span class="name">모델</span><span class="sub" id="sum-model"></span></span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="device item cat-row" data-cat="notes"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg></span><span><span class="name">노트</span><span class="sub" id="sum-notes"></span></span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <button type="button" class="device item cat-row" data-cat="widgets"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span><span class="name">위젯</span><span class="sub" id="sum-widgets"></span></span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <button type="button" class="device item cat-row" data-cat="mcp"><span class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg></span><span><span class="name">도구</span><span class="sub" id="sum-mcp"></span></span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
       </div>
       <div class="group cats">
@@ -630,6 +1028,11 @@
         <label><input type="radio" name="theme" value="light">밝게</label>
         <label><input type="radio" name="theme" value="dark">어둡게</label>
       </div>
+      <h2>테마</h2>
+      <div class="looks" id="looks" role="group" aria-label="테마"></div>
+      <p class="note">색과 글꼴이에요. 누르면 홈의 위젯에 입힌 모습을 넘겨 보며 골라요. 기기 화면도 같은 테마를 써요.</p>
+      <div class="group" id="glass-group"></div>
+      <p class="note">카드와 막대 뒤로 테마 색의 빛이 은은하게 비쳐요. 이 기기에만 적용돼요.</p>
       <h2>글자 크기</h2>
       <div class="row">
         <input type="range" id="text-size" min="14" max="24" step="1" aria-label="글자 크기 (px)" />
@@ -686,6 +1089,14 @@
       <p class="note" id="notes-note"></p>
     </div>
 
+    <!-- 홈's widgets: the weather's place and the calendar's address (home.js) -->
+    <div class="cat" data-cat="widgets">
+      <button type="button" class="back cat-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>설정</button>
+      <h1>위젯</h1>
+      <p class="lede">날씨와 일정 위젯이 쓰는 것이에요. 위젯의 크기와 보여 주는 것은 홈에서 위젯을 길게 눌러 바꿔요.</p>
+      <div id="widget-settings"><div class="loading">불러오는 중…</div></div>
+    </div>
+
     <div class="cat" data-cat="account">
       <button type="button" class="back cat-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>설정</button>
       <h1>계정</h1>
@@ -715,37 +1126,22 @@
   </div>
 </section>
 
-<div id="scrim" aria-hidden="true"></div>
-<aside id="menu" aria-label="메뉴" tabindex="-1" data-tab="chat">
-  <div class="menu-in">
-    <div class="segment two menu-tabs" role="radiogroup" aria-label="메뉴">
-      <label title="기기"><input type="radio" name="menu-tab" value="devices" aria-label="기기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></svg></label>
-      <label title="대화"><input type="radio" name="menu-tab" value="chat" aria-label="대화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></label>
-    </div>
-    <div class="menu-pane" data-tab="devices">
-      <button type="button" class="menu-row" id="add-device">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>기기 추가
-      </button>
-      <div class="group" id="menu-devices"><div class="loading">불러오는 중…</div></div>
-    </div>
-    <div class="menu-pane" data-tab="chat">
-      <button type="button" class="menu-row" id="new-conversation">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6M17 3l4 4-8 8H9v-4z"/></svg>새 대화
-      </button>
-      <h2>지난 대화</h2>
-      <div class="group" id="menu-history"><div class="loading">불러오는 중…</div></div>
-    </div>
-  </div>
-  <div class="menu-foot">
-    <button type="button" class="menu-row" id="open-settings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>설정
-    </button>
-  </div>
-</aside>
+<!-- the tab bar: the four main pages (app.js); at the bottom on a phone, a rail at the left on a computer -->
+<nav id="tabs" aria-label="주 화면">
+  <button type="button" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span>홈</span></button>
+  <button type="button" data-tab="chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>대화</span></button>
+  <button type="button" data-tab="devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></svg><span>기기</span></button>
+  <button type="button" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6"/></svg><span>노트</span></button>
+</nav>
 
 <script src="/vendor/marked.min.js"></script>
 <script src="/vendor/purify.min.js"></script>
 <script src="/i18n.js"></script>
 <script src="/app.js"></script>
+<script src="/home.js"></script>
+<script src="/notes.js"></script>
+<script src="/looks.js"></script>
+<!-- widgets of their own files (docs/widgets.md), after home.js and before 홈 is drawn -->
+<script src="/widgets/note.js"></script>
 </body>
 </html>

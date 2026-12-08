@@ -18,7 +18,10 @@ import { accept, parseInput } from "./bus";
 import { feedStream, pushFeed } from "./feed";
 import { routeFor, startServices } from "./services";
 import { ensureSpeechServers } from "./speech-servers";
-import { connections } from "./mcp-bridge";
+import { callTool, connections } from "./mcp-bridge";
+import { listNotes, memoNote, noteGraph, notePaths, readNote, searchNotes } from "./notes";
+import { upcoming } from "./calendar";
+import { forecast, places } from "./weather";
 
 // Settings, 노트: where the notes are pushed, when the repo has an upstream (github.com/me/notes), else null.
 function memoryRemote() {
@@ -98,13 +101,14 @@ Bun.serve({
         if (pathname === "/") return new Response(Bun.file(join(web, "index.html")), { headers: { ...noCache, "Content-Type": "text/html; charset=utf-8" } });
         if (pathname === "/manifest.webmanifest") return new Response(Bun.file(join(web, "manifest.webmanifest")), { headers: { ...noCache, "Content-Type": "application/manifest+json" } });
         if (pathname === "/i18n.js") return new Response(Bun.file(join(web, "i18n.js")), { headers: { ...noCache, "Content-Type": "text/javascript" } });
-        if (pathname === "/api/lang") return Response.json({ lang: settings().lang }); // the device page's language
-        if (pathname === "/app.js") return new Response(Bun.file(join(web, "app.js")), { headers: { ...noCache, "Content-Type": "text/javascript" } });
+        if (pathname === "/api/lang") return Response.json({ lang: settings().lang, look: settings().look }); // the device page's language and theme
+        if (pathname === "/app.js" || pathname === "/home.js" || pathname === "/notes.js" || pathname === "/looks.js" || /^\/widgets\/[a-z-]+\.js$/.test(pathname)) return new Response(Bun.file(join(web, pathname.slice(1))), { headers: { ...noCache, "Content-Type": "text/javascript" } });
+        if (pathname === "/tokens.css") return new Response(Bun.file(join(web, "tokens.css")), { headers: { ...noCache, "Content-Type": "text/css" } }); // DESIGN.md's tokens
         // Markdown rendering for replies: marked (MIT) and DOMPurify (Apache-2.0/MPL-2.0), vendored unmodified
         if (["/vendor/marked.min.js", "/vendor/purify.min.js"].includes(pathname)) {
           return new Response(Bun.file(join(web, pathname.slice(1))), { headers: { "Content-Type": "text/javascript", "Cache-Control": "max-age=86400" } });
         }
-        // App icon generated with Codex image generation (assets/icon/, see .impeccable/design-full.md)
+        // App icon rendered from assets/icon/icon-perch.svg (see .impeccable/design-full.md)
         if (["/icon.png", "/apple-touch-icon.png", "/favicon.png"].includes(pathname)) {
           return new Response(Bun.file(join(web, pathname.slice(1))), { headers: { "Content-Type": "image/png" } });
         }
@@ -117,13 +121,31 @@ Bun.serve({
           const [builtin, added] = await Promise.all([connections(), listServers(new URL(req.url).searchParams.has("fresh"))]);
           return Response.json({ builtin, added, suggested: suggestions(), login: currentMcpLogin() });
         }
-        // Kkachi Home's conversations (Pi's session files): the menu lists them, and the app shows the
+        // Kkachi Home's conversations (Pi's session files): 대화 lists them, and the app shows the
         // open one again when it is reopened. ?id= reads another.
         if (pathname === "/api/accounts") return Response.json({ accounts: accounts(), login: currentLogin() });
         if (pathname === "/api/conversations") return Response.json({ current: await currentId(), list: conversations(SESSIONS) });
         if (pathname === "/api/conversation") {
           const id = new URL(req.url).searchParams.get("id") ?? await currentId();
           return Response.json({ id, turns: transcript(SESSIONS, id) });
+        }
+        // 노트 and 홈 (src/notes.ts): every note, or ?q= the ones with those words; /api/note?path= one
+        if (pathname === "/api/notes") {
+          const q = new URL(req.url).searchParams.get("q")?.trim();
+          return Response.json({ notes: q ? searchNotes(config.memoryDir, q) : listNotes(config.memoryDir) });
+        }
+        if (pathname === "/api/notes/graph") return Response.json(noteGraph(config.memoryDir)); // 노트's 주제 and 그래프
+        // 홈's widgets: the weather at the chosen place (Open-Meteo), places to choose from, and the calendar
+        // ?fresh=1: 홈 pulled down to refresh, so read anew what is more than a minute old
+        if (pathname === "/api/weather") return Response.json(await forecast(settings().place, config.timeZone, settings().lang, Date.now(), new URL(req.url).searchParams.get("fresh") === "1"));
+        if (pathname === "/api/weather/places") return Response.json({ places: await places(new URL(req.url).searchParams.get("q") ?? "", settings().lang) });
+        if (pathname === "/api/calendar") {
+          const url = settings().calendarUrl;
+          return Response.json({ connected: !!url, events: url ? await upcoming(url, config.timeZone, Date.now(), new URL(req.url).searchParams.get("fresh") === "1") : [] });
+        }
+        if (pathname === "/api/note") {
+          const note = readNote(config.memoryDir, new URL(req.url).searchParams.get("path") ?? "");
+          return note ? Response.json(note) : Response.json({ error: "not found" }, { status: 404 });
         }
       }
 
@@ -132,7 +154,7 @@ Bun.serve({
         if (next.memorySync && !was && memoryRemote()) pushNotes();
         await applyThinking(); // model changes apply on the next turn
         ensureSpeechServers(); // this computer chosen for the voice or dictation: start it
-        log("settings", { ...next });
+        log("settings", { ...next, calendarUrl: next.calendarUrl ? "(set)" : "" }); // a private calendar's address is a secret
         return Response.json({ settings: next });
       }
 
@@ -202,6 +224,17 @@ Bun.serve({
         return new Response(null, { status: 204 });
       }
 
+      // A memo from the 노트 tab: a new note in inbox/, written and committed (and pushed, with sync on) by
+      // the memory service at once, as its own commit; the librarian sorts it on its next tidy.
+      if (req.method === "POST" && pathname === "/api/notes/memo") {
+        const text = String((await req.json().catch(() => ({})))?.text ?? "").trim();
+        if (!text || text.length > 20_000) return Response.json({ error: "empty or too long" }, { status: 400 });
+        const { path, content } = memoNote(text, new Date(), config.timeZone, notePaths(config.memoryDir));
+        await callTool("memory", "memory_write", { path, content, summary: `메모: ${text.split("\n")[0].slice(0, 60)}` });
+        log("memo", { path });
+        return Response.json({ path });
+      }
+
       if (req.method === "POST" && pathname === "/api/new-conversation") {
         await newConversation();
         log("new_conversation");
@@ -242,7 +275,7 @@ Bun.serve({
       // (and commits) even if the phone drops the stream. The app names the turn (id) and posts again
       // with the same id to continue from the events it already has (see src/replay.ts).
       if (req.method === "POST" && pathname === "/api/turn") {
-        const { text = "", images: rawImages, from, id = crypto.randomUUID() } = await req.json(); // no id: an app page loaded before ids
+        const { text = "", images: rawImages, notes: rawNotes, from, id = crypto.randomUUID() } = await req.json(); // no id: an app page loaded before ids
         if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id)) return new Response("bad turn id", { status: 400 });
         const known = findTurn(id);
         if (known) return streamTurn(known, Number(from) || 0);
@@ -252,8 +285,11 @@ Bun.serve({
         const images = parseImages(rawImages);
         if (!images) return new Response("bad images", { status: 400 });
         if (!String(text).trim() && !images.length) return new Response("empty message", { status: 400 });
+        // Notes the message is about ("이 노트로 대화"): only notes the app lists, at most a topic's worth.
+        const listed = Array.isArray(rawNotes) && rawNotes.length ? new Set(notePaths(config.memoryDir)) : null;
+        const notes = listed ? [...new Set(rawNotes)].filter((p): p is string => typeof p === "string" && listed.has(p)).slice(0, 30) : [];
         const record = recordTurn(id);
-        runTurn(String(text), (e) => record.push(e), images)
+        runTurn(String(text), (e) => record.push(e), images, undefined, notes)
           .catch((err) => {
             console.error("turn error", err);
             record.push({ type: "error", message: say("문제가 생겼어요. 다시 말해 주세요.", "Something went wrong. Please say it again.") });

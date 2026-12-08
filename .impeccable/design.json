@@ -5,12 +5,12 @@
   "extensions": {
     "colorMeta": {
       "bg": { "role": "neutral", "displayName": "Paper", "canonical": "oklch(0.992 0.002 240)", "tonalRamp": ["oklch(0.15 0.004 240)", "oklch(0.27 0.005 240)", "oklch(0.39 0.005 240)", "oklch(0.51 0.005 240)", "oklch(0.63 0.004 240)", "oklch(0.75 0.003 240)", "oklch(0.87 0.002 240)", "oklch(0.992 0.002 240)"] },
-      "surface": { "role": "neutral", "displayName": "Mist", "canonical": "oklch(0.962 0.005 240)", "tonalRamp": ["oklch(0.15 0.006 240)", "oklch(0.27 0.008 240)", "oklch(0.39 0.009 240)", "oklch(0.51 0.009 240)", "oklch(0.63 0.008 240)", "oklch(0.75 0.007 240)", "oklch(0.87 0.006 240)", "oklch(0.962 0.005 240)"] },
-      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "oklch(0.905 0.007 240)", "tonalRamp": ["oklch(0.15 0.006 240)", "oklch(0.27 0.009 240)", "oklch(0.39 0.01 240)", "oklch(0.51 0.01 240)", "oklch(0.63 0.01 240)", "oklch(0.75 0.009 240)", "oklch(0.905 0.007 240)", "oklch(0.96 0.004 240)"] },
+      "surface": { "role": "neutral", "displayName": "Mist", "canonical": "oklch(0.961 0.002 242)", "tonalRamp": ["oklch(0.15 0.006 240)", "oklch(0.27 0.008 240)", "oklch(0.39 0.009 240)", "oklch(0.51 0.009 240)", "oklch(0.63 0.008 240)", "oklch(0.75 0.007 240)", "oklch(0.87 0.006 240)", "oklch(0.962 0.005 240)"] },
+      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "oklch(0.907 0.003 244)", "tonalRamp": ["oklch(0.15 0.006 240)", "oklch(0.27 0.009 240)", "oklch(0.39 0.01 240)", "oklch(0.51 0.01 240)", "oklch(0.63 0.01 240)", "oklch(0.75 0.009 240)", "oklch(0.905 0.007 240)", "oklch(0.96 0.004 240)"] },
       "text": { "role": "neutral", "displayName": "Ink", "canonical": "oklch(0.22 0.012 250)", "tonalRamp": ["oklch(0.15 0.01 250)", "oklch(0.22 0.012 250)", "oklch(0.35 0.014 250)", "oklch(0.49 0.014 250)", "oklch(0.62 0.012 250)", "oklch(0.75 0.01 250)", "oklch(0.87 0.006 250)", "oklch(0.95 0.004 250)"] },
-      "muted": { "role": "neutral", "displayName": "Slate", "canonical": "oklch(0.49 0.014 250)", "tonalRamp": ["oklch(0.15 0.01 250)", "oklch(0.27 0.013 250)", "oklch(0.38 0.014 250)", "oklch(0.49 0.014 250)", "oklch(0.61 0.013 250)", "oklch(0.73 0.01 250)", "oklch(0.85 0.007 250)", "oklch(0.95 0.004 250)"] },
-      "accent": { "role": "primary", "displayName": "Magpie-Wing Teal", "canonical": "oklch(0.54 0.105 192)", "tonalRamp": ["oklch(0.18 0.04 192)", "oklch(0.3 0.07 192)", "oklch(0.42 0.095 192)", "oklch(0.54 0.105 192)", "oklch(0.66 0.1 192)", "oklch(0.76 0.095 190)", "oklch(0.87 0.055 192)", "oklch(0.948 0.03 192)"] },
-      "danger": { "role": "tertiary", "displayName": "Ember", "canonical": "oklch(0.53 0.17 35)", "tonalRamp": ["oklch(0.2 0.06 35)", "oklch(0.32 0.11 35)", "oklch(0.43 0.15 35)", "oklch(0.53 0.17 35)", "oklch(0.64 0.15 38)", "oklch(0.74 0.13 40)", "oklch(0.85 0.07 40)", "oklch(0.95 0.025 40)"] },
+      "muted": { "role": "neutral", "displayName": "Slate", "canonical": "oklch(0.482 0.009 249)", "tonalRamp": ["oklch(0.15 0.01 250)", "oklch(0.27 0.013 250)", "oklch(0.38 0.014 250)", "oklch(0.49 0.014 250)", "oklch(0.61 0.013 250)", "oklch(0.73 0.01 250)", "oklch(0.85 0.007 250)", "oklch(0.95 0.004 250)"] },
+      "accent": { "role": "primary", "displayName": "Ripe Persimmon (홍시)", "canonical": "oklch(0.535 0.165 42)", "tonalRamp": ["oklch(0.2 0.03 48)", "oklch(0.3 0.06 45)", "oklch(0.45 0.14 40)", "oklch(0.55 0.165 42)", "oklch(0.66 0.16 46)", "oklch(0.74 0.14 50)", "oklch(0.86 0.07 52)", "oklch(0.965 0.025 50)"] },
+      "danger": { "role": "tertiary", "displayName": "Signal Red", "canonical": "oklch(0.52 0.2 25)", "tonalRamp": ["oklch(0.2 0.06 25)", "oklch(0.32 0.12 25)", "oklch(0.44 0.17 25)", "oklch(0.55 0.2 25)", "oklch(0.63 0.19 23)", "oklch(0.7 0.17 22)", "oklch(0.85 0.08 22)", "oklch(0.95 0.025 22)"] },
       "ok": { "role": "secondary", "displayName": "Leaf", "canonical": "oklch(0.62 0.16 150)", "tonalRamp": ["oklch(0.2 0.05 150)", "oklch(0.32 0.09 150)", "oklch(0.45 0.13 150)", "oklch(0.62 0.16 150)", "oklch(0.7 0.16 150)", "oklch(0.76 0.16 150)", "oklch(0.86 0.09 150)", "oklch(0.95 0.035 150)"] }
     },
     "typographyMeta": {
@@ -22,7 +22,7 @@
     "shadows": [
       { "name": "soft-lift", "value": "0 1px 2px oklch(0.2 0.02 250 / .12)", "purpose": "The chosen part of a segmented control, light mode only." },
       { "name": "menu-edge", "value": "1px 0 0 oklch(0.905 0.007 240), 12px 0 32px oklch(0.2 0.02 250 / .14)", "purpose": "The menu as a drawer over the conversation, light mode only; a hairline alone in dark mode and as the sidebar." },
-      { "name": "focus-ring", "value": "0 0 0 3px oklch(0.54 0.105 192 / .35)", "purpose": "Keyboard focus, appearing at once (never transitioned)." }
+      { "name": "focus-ring", "value": "0 0 0 3px oklch(0.535 0.165 42 / .35)", "purpose": "Keyboard focus, appearing at once (never transitioned)." }
     ],
     "motion": [
       { "name": "ease-out", "value": "cubic-bezier(.22, 1, .36, 1)", "purpose": "Every state change and entrance." },
@@ -44,7 +44,7 @@
       "refersTo": "button-send",
       "description": "The filled round button that sends; line and muted while there is nothing to send.",
       "html": "<button class=\"ds-send\" aria-label=\"보내기\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 19V5M5 12l7-7 7 7\"/></svg></button> <button class=\"ds-send\" disabled aria-label=\"보내기\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 19V5M5 12l7-7 7 7\"/></svg></button>",
-      "css": ".ds-send { width: 44px; height: 44px; border: 0; border-radius: 999px; background: oklch(0.22 0.012 250); color: oklch(0.992 0.002 240); display: inline-grid; place-items: center; cursor: pointer; transition: background-color 200ms cubic-bezier(.22,1,.36,1), scale 120ms cubic-bezier(.22,1,.36,1); } .ds-send:active:not(:disabled) { scale: .94; } .ds-send:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.54 0.105 192 / .35); } .ds-send:disabled { background: oklch(0.905 0.007 240); color: oklch(0.49 0.014 250); cursor: not-allowed; }"
+      "css": ".ds-send { width: 44px; height: 44px; border: 0; border-radius: 999px; background: oklch(0.22 0.012 250); color: oklch(0.992 0.002 240); display: inline-grid; place-items: center; cursor: pointer; transition: background-color 200ms cubic-bezier(.22,1,.36,1), scale 120ms cubic-bezier(.22,1,.36,1); } .ds-send:active:not(:disabled) { scale: .94; } .ds-send:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.55 0.165 42 / .35); } .ds-send:disabled { background: oklch(0.905 0.007 240); color: oklch(0.49 0.014 250); cursor: not-allowed; }"
     },
     {
       "name": "Pill",
@@ -52,15 +52,15 @@
       "refersTo": "pill",
       "description": "A small action at the end of a row (찍기, 복사, 연결); the primary one is filled.",
       "html": "<button class=\"ds-pill\">찍기</button> <button class=\"ds-pill ds-pill-primary\">허용</button>",
-      "css": ".ds-pill { font: 13px/1.2 'SUIT Variable', sans-serif; padding: 7px 12px; border: 1px solid oklch(0.905 0.007 240); border-radius: 999px; background: oklch(0.992 0.002 240); color: oklch(0.22 0.012 250); cursor: pointer; transition: background-color 120ms cubic-bezier(.22,1,.36,1); } .ds-pill:hover { background: oklch(0.962 0.005 240); } .ds-pill:active { background: oklch(0.905 0.007 240); } .ds-pill:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.54 0.105 192 / .35); } .ds-pill-primary { background: oklch(0.22 0.012 250); color: oklch(0.992 0.002 240); border-color: transparent; font-weight: 700; } .ds-pill-primary:hover { background: oklch(0.3 0.012 250); }"
+      "css": ".ds-pill { font: 13px/1.2 'SUIT Variable', sans-serif; padding: 7px 12px; border: 1px solid oklch(0.905 0.007 240); border-radius: 999px; background: oklch(0.992 0.002 240); color: oklch(0.22 0.012 250); cursor: pointer; transition: background-color 120ms cubic-bezier(.22,1,.36,1); } .ds-pill:hover { background: oklch(0.962 0.005 240); } .ds-pill:active { background: oklch(0.905 0.007 240); } .ds-pill:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.55 0.165 42 / .35); } .ds-pill-primary { background: oklch(0.22 0.012 250); color: oklch(0.992 0.002 240); border-color: transparent; font-weight: 700; } .ds-pill-primary:hover { background: oklch(0.3 0.012 250); }"
     },
     {
       "name": "Composer",
       "kind": "input",
       "refersTo": "composer",
-      "description": "One card: the text box across its width and a row of buttons under it; its border turns teal while typing.",
+      "description": "One card: the text box across its width and a row of buttons under it; its border turns the accent while typing.",
       "html": "<form class=\"ds-compose\"><textarea rows=\"1\" placeholder=\"메시지를 입력하세요\"></textarea><div class=\"ds-tools\"><span class=\"ds-home\"><i></i>집, 기기 1대 켜짐</span><button type=\"button\" class=\"ds-send\" aria-label=\"보내기\">↑</button></div></form>",
-      "css": ".ds-compose { display: grid; width: 340px; padding: 4px 6px 6px; border: 1px solid oklch(0.905 0.007 240); border-radius: 24px; background: oklch(0.962 0.005 240); transition: border-color 120ms cubic-bezier(.22,1,.36,1); } .ds-compose:focus-within { border-color: oklch(0.54 0.105 192); } .ds-compose textarea { resize: none; border: 0; background: transparent; font: 16px/1.45 'SUIT Variable', sans-serif; color: oklch(0.22 0.012 250); padding: 8px 10px 4px; outline: none; caret-color: oklch(0.54 0.105 192); } .ds-tools { display: flex; align-items: center; gap: 6px; } .ds-home { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; font: 13px 'SUIT Variable', sans-serif; color: oklch(0.49 0.014 250); } .ds-home i { width: 10px; height: 10px; border-radius: 50%; background: oklch(0.62 0.16 150); } .ds-send { margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 999px; background: oklch(0.22 0.012 250); color: oklch(0.992 0.002 240); font-size: 18px; cursor: pointer; }"
+      "css": ".ds-compose { display: grid; width: 340px; padding: 4px 6px 6px; border: 1px solid oklch(0.905 0.007 240); border-radius: 24px; background: oklch(0.962 0.005 240); transition: border-color 120ms cubic-bezier(.22,1,.36,1); } .ds-compose:focus-within { border-color: oklch(0.55 0.165 42); } .ds-compose textarea { resize: none; border: 0; background: transparent; font: 16px/1.45 'SUIT Variable', sans-serif; color: oklch(0.22 0.012 250); padding: 8px 10px 4px; outline: none; caret-color: oklch(0.55 0.165 42); } .ds-tools { display: flex; align-items: center; gap: 6px; } .ds-home { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; font: 13px 'SUIT Variable', sans-serif; color: oklch(0.49 0.014 250); } .ds-home i { width: 10px; height: 10px; border-radius: 50%; background: oklch(0.62 0.16 150); } .ds-send { margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 999px; background: oklch(0.22 0.012 250); color: oklch(0.992 0.002 240); font-size: 18px; cursor: pointer; }"
     },
     {
       "name": "Chat Bubbles",
@@ -68,7 +68,7 @@
       "refersTo": "bubble-you",
       "description": "Yours filled on the right, Kkachi's outlined on the left; the corner nearest the speaker is 4px.",
       "html": "<div class=\"ds-log\"><div class=\"ds-you\">오늘 서울 날씨 어때?</div><div class=\"ds-kkachi\">서울은 지금 맑고 영하 1도예요.<div class=\"ds-chips\"><span class=\"ds-chip\">날씨</span><span class=\"ds-chip ds-chip-on\">건강</span></div></div></div>",
-      "css": ".ds-log { display: flex; flex-direction: column; gap: 10px; width: 340px; font: 16px/1.55 'SUIT Variable', sans-serif; color: oklch(0.22 0.012 250); word-break: keep-all; } .ds-you { align-self: flex-end; max-width: 85%; padding: 10px 14px; background: oklch(0.962 0.005 240); border-radius: 14px 14px 4px 14px; } .ds-kkachi { align-self: flex-start; padding: 10px 14px; background: oklch(0.992 0.002 240); border: 1px solid oklch(0.905 0.007 240); border-radius: 14px 14px 14px 4px; } .ds-chips { display: flex; gap: 6px; margin-top: 10px; } .ds-chip { font-size: 13px; color: oklch(0.49 0.014 250); border: 1px solid oklch(0.905 0.007 240); border-radius: 8px; padding: 3px 8px; } .ds-chip-on { color: oklch(0.54 0.105 192); background: oklch(0.948 0.03 192); border-color: transparent; font-weight: 600; }"
+      "css": ".ds-log { display: flex; flex-direction: column; gap: 10px; width: 340px; font: 16px/1.55 'SUIT Variable', sans-serif; color: oklch(0.22 0.012 250); word-break: keep-all; } .ds-you { align-self: flex-end; max-width: 85%; padding: 10px 14px; background: oklch(0.962 0.005 240); border-radius: 14px 14px 4px 14px; } .ds-kkachi { align-self: flex-start; padding: 10px 14px; background: oklch(0.992 0.002 240); border: 1px solid oklch(0.905 0.007 240); border-radius: 14px 14px 14px 4px; } .ds-chips { display: flex; gap: 6px; margin-top: 10px; } .ds-chip { font-size: 13px; color: oklch(0.49 0.014 250); border: 1px solid oklch(0.905 0.007 240); border-radius: 8px; padding: 3px 8px; } .ds-chip-on { color: oklch(0.55 0.165 42); background: oklch(0.965 0.025 50); border-color: transparent; font-weight: 600; }"
     },
     {
       "name": "Grouped List",
@@ -84,7 +84,7 @@
       "refersTo": "segment",
       "description": "A surface track with the chosen part raised on it; every label 44px to tap.",
       "html": "<div class=\"ds-seg\" role=\"radiogroup\"><label><input type=\"radio\" name=\"ds-t\" checked>폰 설정대로</label><label><input type=\"radio\" name=\"ds-t\">밝게</label><label><input type=\"radio\" name=\"ds-t\">어둡게</label></div>",
-      "css": ".ds-seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 340px; padding: 3px; background: oklch(0.962 0.005 240); border-radius: 14px; font: 16px 'SUIT Variable', sans-serif; } .ds-seg label { min-height: 44px; display: grid; place-items: center; border-radius: 11px; color: oklch(0.49 0.014 250); cursor: pointer; } .ds-seg input { position: absolute; opacity: 0; } .ds-seg label:has(input:checked) { background: oklch(0.992 0.002 240); color: oklch(0.22 0.012 250); box-shadow: 0 1px 2px oklch(0.2 0.02 250 / .12); } .ds-seg label:has(input:focus-visible) { box-shadow: 0 0 0 3px oklch(0.54 0.105 192 / .35); }"
+      "css": ".ds-seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 340px; padding: 3px; background: oklch(0.962 0.005 240); border-radius: 14px; font: 16px 'SUIT Variable', sans-serif; } .ds-seg label { min-height: 44px; display: grid; place-items: center; border-radius: 11px; color: oklch(0.49 0.014 250); cursor: pointer; } .ds-seg input { position: absolute; opacity: 0; } .ds-seg label:has(input:checked) { background: oklch(0.992 0.002 240); color: oklch(0.22 0.012 250); box-shadow: 0 1px 2px oklch(0.2 0.02 250 / .12); } .ds-seg label:has(input:focus-visible) { box-shadow: 0 0 0 3px oklch(0.55 0.165 42 / .35); }"
     },
     {
       "name": "Menu",
@@ -92,36 +92,37 @@
       "refersTo": "menu-row",
       "description": "The menu's rows: an icon and a word, 48px; the page open beside the sidebar is marked on surface.",
       "html": "<nav class=\"ds-menu\"><button class=\"ds-menu-row\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>기기 추가</button><button class=\"ds-menu-row\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>설정</button></nav>",
-      "css": ".ds-menu { width: 300px; padding: 16px; background: oklch(0.992 0.002 240); box-shadow: 1px 0 0 oklch(0.905 0.007 240); } .ds-menu-row { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: 14px; background: transparent; color: oklch(0.22 0.012 250); font: 600 16px 'SUIT Variable', sans-serif; cursor: pointer; transition: background-color 120ms cubic-bezier(.22,1,.36,1); } .ds-menu-row svg { color: oklch(0.49 0.014 250); } .ds-menu-row:hover, .ds-menu-row[aria-current=page] { background: oklch(0.962 0.005 240); } .ds-menu-row:active { background: oklch(0.905 0.007 240); } .ds-menu-row:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.54 0.105 192 / .35); }"
+      "css": ".ds-menu { width: 300px; padding: 16px; background: oklch(0.992 0.002 240); box-shadow: 1px 0 0 oklch(0.905 0.007 240); } .ds-menu-row { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: 14px; background: transparent; color: oklch(0.22 0.012 250); font: 600 16px 'SUIT Variable', sans-serif; cursor: pointer; transition: background-color 120ms cubic-bezier(.22,1,.36,1); } .ds-menu-row svg { color: oklch(0.49 0.014 250); } .ds-menu-row:hover, .ds-menu-row[aria-current=page] { background: oklch(0.962 0.005 240); } .ds-menu-row:active { background: oklch(0.905 0.007 240); } .ds-menu-row:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.55 0.165 42 / .35); }"
     },
     {
       "name": "Mic",
       "kind": "custom",
       "refersTo": "mic-recording",
-      "description": "Transparent at rest; recording it is teal with a halo behind it scaled by the voice level.",
+      "description": "Transparent at rest; recording it is the accent with a halo behind it scaled by the voice level.",
       "html": "<button class=\"ds-mic\" aria-label=\"말하기\"><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg></button> <button class=\"ds-mic ds-rec\" aria-label=\"듣고 있어요\"><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg></button>",
-      "css": ".ds-mic { position: relative; isolation: isolate; width: 44px; height: 44px; margin: 8px; border: 0; border-radius: 999px; background: transparent; color: oklch(0.22 0.012 250); display: inline-grid; place-items: center; cursor: pointer; transition: background-color 200ms cubic-bezier(.22,1,.36,1); } .ds-mic:hover { background: oklch(0.905 0.007 240); } .ds-mic:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.54 0.105 192 / .35); } .ds-mic::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; background: oklch(0.948 0.03 192); z-index: -1; opacity: 0; transform: scale(1.17); } .ds-rec, .ds-rec:hover { background: oklch(0.54 0.105 192); color: oklch(0.99 0.004 192); } .ds-rec::before { opacity: 1; }"
+      "css": ".ds-mic { position: relative; isolation: isolate; width: 44px; height: 44px; margin: 8px; border: 0; border-radius: 999px; background: transparent; color: oklch(0.22 0.012 250); display: inline-grid; place-items: center; cursor: pointer; transition: background-color 200ms cubic-bezier(.22,1,.36,1); } .ds-mic:hover { background: oklch(0.905 0.007 240); } .ds-mic:focus-visible { outline: none; box-shadow: 0 0 0 3px oklch(0.55 0.165 42 / .35); } .ds-mic::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; background: oklch(0.965 0.025 50); z-index: -1; opacity: 0; transform: scale(1.17); } .ds-rec, .ds-rec:hover { background: oklch(0.55 0.165 42); color: oklch(0.99 0.004 48); } .ds-rec::before { opacity: 1; }"
     }
   ],
   "narrative": {
-    "northStar": "The Quiet Text Assistant",
-    "overview": "Kkachi Home is one person talking to their own assistant, on a phone held in one hand. The screen is the conversation: plain neutral surfaces, one accent, and the familiar chat layout (your words right, Kkachi's answer left), because a tool used every day rewards what people already know. Everything else waits in a menu at the side.\n\nThe brand stays out of the way. The magpie is the app icon and nothing more, and its wing's teal is the only colour with a voice: it means Kkachi is listening or has remembered something. Depth comes from lightness steps rather than shadows, and motion only says where something came from or that a tap was taken.",
+    "northStar": "The Quiet Home Screen",
+    "overview": "Kkachi is a second brain that lives at home: you talk, and it writes your notes, tidies them and answers from them. Kkachi Home is its face, mostly read, not written in. It opens on 홈: what matters today and what Kkachi has kept (the weather, the calendar, the notes and projects, the rooms) as widgets read at a glance, as on an iPhone's home screen, with a box at the top to ask anything. A conversation, once started, is the whole screen, in the familiar chat layout (your words right, Kkachi's answer left); the notes are a tab away. Plain neutral surfaces, one accent, because a tool looked at every day rewards what people already know.\n\nThe brand stays out of the way. The magpie is the app icon and nothing more, and the persimmon left on the tree for it (까치밥, 홍시) is the only colour with a voice: it means Kkachi is listening or has remembered something. Depth comes from lightness steps rather than shadows, and motion only says where something came from or that a tap was taken.",
     "keyCharacteristics": [
       "Calm, clear, quick, trustworthy.",
-      "One accent (magpie-wing teal) with a fixed meaning.",
-      "Content first: conversation full screen, everything else in the menu.",
+      "One accent (ripe persimmon, 홍시) with a fixed meaning.",
+      "Home first: 홈 read at a glance, the box to ask always at its top; a conversation full screen; the four main pages a tab apart.",
       "Flat surfaces, lightness steps for depth, one soft shadow in light mode.",
       "Small, quick motion tied to what just happened; none when the app opens."
     ],
     "rules": [
-      { "name": "The Teal Means Listening Rule", "body": "Teal appears only when Kkachi is listening or has remembered something (and as the focus ring). Never as decoration, never for a state.", "section": "colors" },
+      { "name": "The Persimmon Means Listening Rule", "body": "Persimmon appears only when Kkachi is listening or has remembered something (and as the focus ring). Never as decoration, never for a state.", "section": "colors" },
+      { "name": "The Mixed Theme Rule", "body": "A theme (외형 › 테마) is three colours each way, page, ink and accent; surfaces, lines, muted words and the soft accent are mixed from them, and every theme passes the contrast test light and dark and on 리퀴드 글래스. Its accent keeps the persimmon's meaning.", "section": "colors" },
       { "name": "The Green Is a State Rule", "body": "`ok` green is a device's light, not a second accent.", "section": "colors" },
       { "name": "The Keep-All Rule", "body": "Korean breaks between words (`word-break: keep-all`); names that come from people (devices, conversations) may also break anywhere so they never overflow.", "section": "typography" },
       { "name": "The Two Edges Rule", "body": "A screen's edge is 20px in (32px from 768px), a group's 14px inside its surface; what is seen lines up on them, while tap areas (44px at least) may run past.", "section": "layout" },
       { "name": "The Lightness-Step Rule", "body": "Dark mode has no shadows; a thing above is a step lighter.", "section": "elevation" }
     ],
     "dos": [
-      "Do keep teal for listening and remembering (The Teal Means Listening Rule).",
+      "Do keep persimmon for listening and remembering (The Persimmon Means Listening Rule).",
       "Do make everything pressed at least 44px to tap, and line up what is seen on the two edges.",
       "Do show disabled with colour and cursor (`line` and `muted`), never opacity alone.",
       "Do animate only transform, opacity and colour, with `--ease-out`, and keep the fades under reduced motion.",
@@ -131,7 +132,7 @@
       "Don't use the magpie beyond the app icon and logo; a full-screen magpie illustration was rejected as kitschy.",
       "Don't play anything when the app opens or a conversation is restored.",
       "Don't animate box-shadow: the voice halo is a scaled disc, so focus rings appear at once.",
-      "Don't put a bar under the composer; the conversation is the screen.",
+      "Don't put a bar under the composer; in a conversation, the conversation is the screen.",
       "Don't block pinch zoom (no `user-scalable=no`)."
     ]
   }

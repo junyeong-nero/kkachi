@@ -198,16 +198,17 @@ async function transcribe(frames, rate) {
 }
 
 // ---- one turn ----
-function sendMessage(text, images = []) {
+// notes: the notes it is about (이 노트로 대화), named in the prompt's header by the server.
+function sendMessage(text, images = [], notes = []) {
   const my = ++turnId; // a newer message replaces a reply still coming
   stopPlayback();
   if (readAloud()) audioOut(); // the send tap is the gesture iOS needs before it plays sound
   if (state === "error") ready();
-  runTurn(my, addTurn(text, images), images.length ? { text, images } : { text }, performance.now());
+  runTurn(my, addTurn(text, images, null, false, notes), { text, ...(images.length ? { images } : {}), ...(notes.length ? { notes } : {}) }, performance.now());
 }
 
-// Sending it again: the failed turn goes, and the same words (and photos) are sent as a new one.
-const retry = (view, body) => () => { view.remove(); sendMessage(body.text ?? "", body.images ?? []); };
+// Sending it again: the failed turn goes, and the same words (and photos and notes) are sent as a new one.
+const retry = (view, body) => () => { view.remove(); sendMessage(body.text ?? "", body.images ?? [], body.notes ?? []); };
 async function runTurn(my, view, body, t0) {
   const speak = readAloud();
   const queue = [];       // Promise<AudioBuffer|null>, in play order
@@ -239,7 +240,7 @@ async function runTurn(my, view, body, t0) {
       else if (e.type === "thinking") view.thinking(e.text, e.start);
       else if (e.type === "tool") view.tool(e);
       else if (e.type === "photo") view.photo(e);
-      else if (e.type === "done") { view.finish(); showChips(view.chips, e.sources, e.changed, e.titles); if (docked.matches) loadConversations(); }
+      else if (e.type === "done") { view.finish(); showChips(view.chips, e.sources, e.changed, e.titles); }
       else if (e.type === "error") { view.fail(e.message, retry(view, body)); if (speak) queue.push(spoken(e.message)); earcon.error(); }
     });
     view.finish();
@@ -297,7 +298,8 @@ function renderMarkdown(target, text) {
 // One turn in the transcript. It appears the moment you send and fills in live.
 const dataUrl = (img) => `data:${img.mimeType};base64,${img.data}`;
 // from: where it came from when not this app ("거실에서", a device conversation), shown above it.
-function addTurn(text, images = [], from = null, fromKkachi = false) {
+// notes: the notes it was about, as chips over the words; one tapped opens.
+function addTurn(text, images = [], from = null, fromKkachi = false, notes = []) {
   $("log").querySelector(".hello")?.remove();
   const turn = el("article", restoring ? "turn" : "turn arrive");
   if (from) { const label = el("div", fromKkachi ? "from left" : "from"); label.textContent = from; turn.append(label); }
@@ -308,6 +310,7 @@ function addTurn(text, images = [], from = null, fromKkachi = false) {
     for (const img of images) { const im = new Image(); im.src = dataUrl(img); im.alt = "보낸 사진"; photos.append(im); }
     you.append(photos);
   }
+  if (notes.length) you.append(noteRefs(notes));
   if (text) you.append(text);
   const reply = el("div", "kkachi");
   const work = el("div", "working", `${DOTS}<span class="label"></span>`);
@@ -390,14 +393,30 @@ function showHello(animate = false) {
   log.append(hello);
 }
 
-// Notes used for the answer; remembered ones (changed this turn) are highlighted.
+// The titles of the notes, as last listed (paths name them until then).
+const noteTitles = new Map();
+const NOTE_PATH = "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6";
+const noteName = (p) => noteTitles.get(p) ?? p.replace(/\/index\.md$|\.md$/, "").split("/").pop();
+function noteRefs(paths) {
+  const box = el("div", "note-refs");
+  for (const p of paths) {
+    const b = el("button", "chip note-ref", icon(NOTE_PATH)); b.type = "button";
+    b.append(text("span", "", noteName(p)));
+    b.addEventListener("click", () => openNote(p, "chat"));
+    box.append(b);
+  }
+  return box;
+}
+// Notes used for the answer; remembered ones (changed this turn) are highlighted. One tapped opens.
 function showChips(container, sources, changed, titles = {}) {
   const chips = sources.map((p) => {
-    const el = document.createElement("span");
+    const el = document.createElement("button");
     const remembered = changed.includes(p);
+    el.type = "button";
     el.className = "chip" + (remembered ? " changed" : "");
     const name = titles[p] ?? p.replace(/\/index\.md$|\.md$/, "").split("/").pop();
     el.textContent = remembered ? t("기억함: {name}", { name }) : name;
+    el.addEventListener("click", () => openNote(p, "chat"));
     return el;
   });
   container.replaceChildren(...chips);
@@ -555,13 +574,46 @@ const theme = () => localStorage.getItem("kkachi.theme") || "auto";
 // 외형, 대화: whether this phone shows the model's thinking and the tools it used, in each reply.
 const showThinking = () => localStorage.getItem("kkachi.showThinking") === "on";
 const showTools = () => localStorage.getItem("kkachi.showTools") === "on";
-const THEME_COLOR = { light: "#fcfcfd", dark: "#16181c" };
+// The browser's bar takes the page's colour as it is now (the theme's, light or dark, or the glass's wall),
+// as rgb(): a pixel painted in it, since the colour itself may be written in oklch.
+const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 function applyTheme() {
   const t = theme(), root = document.documentElement;
   if (t === "auto") delete root.dataset.theme; else root.dataset.theme = t;
-  for (const m of document.querySelectorAll("meta[name=theme-color]")) m.content = THEME_COLOR[t] ?? (m.media.includes("dark") ? THEME_COLOR.dark : THEME_COLOR.light);
+  pixel.fillStyle = getComputedStyle(document.body).backgroundColor;
+  pixel.fillRect(0, 0, 1, 1);
+  const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+  for (const m of document.querySelectorAll("meta[name=theme-color]")) m.content = `rgb(${r}, ${g}, ${b})`;
 }
-applyTheme();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+// 외형's 테마 (tokens.css): a server setting, as the device pages use it too; kept here as well, so the app
+// opens in it before the settings come. A theme whose font comes from the web brings it when chosen.
+const LOOK_NAME = { kkachi: "까치", claude: "Claude", codex: "Codex", linear: "Linear", notion: "Notion", github: "GitHub", catppuccin: "Catppuccin", dracula: "Dracula", "tokyo-night": "Tokyo Night", nord: "Nord", solarized: "Solarized", gruvbox: "Gruvbox" };
+const LOOK_FONT = { claude: "https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap" };
+const look = () => document.documentElement.dataset.look;
+function lookFont(id) {
+  if (!LOOK_FONT[id] || document.querySelector(`link[data-font="${id}"]`)) return;
+  const l = el("link");
+  l.rel = "stylesheet"; l.href = LOOK_FONT[id]; l.dataset.font = id;
+  document.head.append(l);
+}
+function useLook(id) {
+  if (!LOOK_NAME[id]) return;
+  document.documentElement.dataset.look = id;
+  localStorage.setItem("kkachi.look", id);
+  lookFont(id);
+  applyTheme();
+}
+// 외형's 리퀴드 글래스: on this device only, as 화면 is (it is how this screen draws, and some draw it slowly)
+const glass = () => localStorage.getItem("kkachi.glass") === "on";
+function applyGlass() {
+  if (glass()) document.documentElement.dataset.glass = ""; else delete document.documentElement.dataset.glass;
+  applyTheme();
+  moveDrop(false);
+  if (typeof setRefraction === "function") setRefraction(); // looks.js, loaded after this file
+}
+useLook(localStorage.getItem("kkachi.look") || "kkachi");
+applyGlass();
 const BASE_PX = 16;
 const textSize = () => Number(localStorage.getItem("kkachi.fontSize")) || BASE_PX;
 const applyTextSize = (px) => document.documentElement.style.setProperty("--scale", String(px / BASE_PX));
@@ -595,6 +647,24 @@ function renderDevicePrefs() {
     input.checked = input.value === theme();
     input.onchange = () => { localStorage.setItem("kkachi.theme", input.value); applyTheme(); };
   }
+  renderLooks();
+  const g = row("리퀴드 글래스", "카드와 막대가 유리처럼 비쳐요");
+  g.append(switchFor(glass(), "리퀴드 글래스", (on) => { localStorage.setItem("kkachi.glass", on ? "on" : "off"); applyGlass(); renderSums(); }));
+  $("glass-group").replaceChildren(g);
+}
+
+// 테마: each a small page in its own colours and font (data-look), in light or dark as the app is now, the one
+// in use ringed; pressed, it opens 테마 고르기 on it (looks.js), to swipe through them all and choose.
+function renderLooks() {
+  $("looks").replaceChildren(...Object.entries(LOOK_NAME).map(([id, name]) => {
+    const b = el("button", "look"), stage = el("span", "look-stage", '<span class="look-aa">Aa<i></i></span><span class="look-card"><i></i><i></i><b></b></span>');
+    b.type = "button"; b.dataset.id = id;
+    if (id === look()) b.setAttribute("aria-current", "true");
+    stage.dataset.look = id; stage.setAttribute("aria-hidden", "true");
+    b.append(stage, text("span", "look-name", name));
+    b.addEventListener("click", () => openLooks(id));
+    return b;
+  }));
 }
 
 function applySpeak() {
@@ -603,10 +673,11 @@ function applySpeak() {
 
 let catalog = null; // what /api/settings offers, for the summaries
 function renderSums() {
-  $("sum-look").textContent = [t({ auto: "폰 설정대로", light: "밝게", dark: "어둡게" }[theme()]), t("글자 {n}px", { n: textSize() }), ...(showThinking() && showTools() ? [t("생각과 도구 보기")] : showThinking() ? [t("생각 보기")] : showTools() ? [t("도구 보기")] : [])].join(", ");
+  $("sum-look").textContent = [t({ auto: "폰 설정대로", light: "밝게", dark: "어둡게" }[theme()]), t(LOOK_NAME[look()] ?? "까치"), ...(glass() ? [t("리퀴드 글래스")] : []), t("글자 {n}px", { n: textSize() }), ...(showThinking() && showTools() ? [t("생각과 도구 보기")] : showThinking() ? [t("생각 보기")] : showTools() ? [t("도구 보기")] : [])].join(", ");
   if (mcp) $("sum-mcp").textContent = t("기본 {a}개, 추가 {b}개", { a: mcp.builtin.length, b: mcp.added.length });
   if (accountList.length) $("sum-account").textContent = accountList.filter((a) => a.connected).map((a) => a.name).join(", ") || "연결된 계정 없음";
   if (!catalog || !saved) return;
+  $("sum-widgets").textContent = widgetSum(); // home.js
   const name = (list, id) => list.find((x) => x.id === id)?.name ?? "";
   $("sum-voice").textContent = t("목소리 {voice}, 받아쓰기 {stt}", { voice: t({ local: "로컬", edge: "온라인" }[saved.tts]), stt: saved.stt === "local" ? t("로컬") : "Groq" });
   $("sum-notes").textContent = saved.memorySync && catalog.memoryRemote ? t("GitHub에 올림") : t("이 컴퓨터에만");
@@ -730,116 +801,108 @@ async function preview(voice) {
   } catch (e) { toast("목소리를 불러오지 못했어요"); }
 }
 
-// ---- screens: the conversation, and a menu that slides in from the left over it (the button at the
-// top left, or a swipe from the left edge): 새 대화, the devices (+ to add one), what Kkachi was used
-// for, and 설정. A device, adding one, and 설정 open as a page over the conversation; going back
-// shows the menu again, where they were opened from ----
-const page = () => document.body.dataset.view; // chat | device | add | settings
-const chatting = () => page() === "chat" && !menuOpen;
-// Motion (.impeccable/design-full.md, What moves): a page comes 12px from the right with a fade; going back, the menu
-// slides in. Reduced motion keeps the fades only (CSS).
+// ---- screens: four main pages, each a tab of the bar at the bottom (a rail at the left on a computer):
+// 홈 (home.js), 대화 (새 대화 and the earlier conversations), 기기 (기기 추가 and the devices) and 노트
+// (메모 쓰기, a search field and the notes). The conversation, a device, adding one, a note, a memo, 설정
+// and 홈's own pages open over them; going back shows the main page they were opened from. On a phone the
+// bar is on the main pages only: the conversation has its text box at the bottom ----
+const page = () => document.body.dataset.view; // home | chats | devices | notes | chat | device | add | note | memo | weather | calendar | widgets | settings
+const TABS = ["home", "chats", "devices", "notes"];
+const TAB_PANE = { home: "dash", chats: "tab-chats", devices: "tab-devices", notes: "tab-notes" };
+// The main page in use (its tab is marked), where a page's back button goes (a main page, or the
+// conversation for a note chip under a reply), and where the conversation's goes.
+let tab = "home", backTo = "home", chatBack = "home";
+const chatting = () => page() === "chat";
+// Motion (.impeccable/design-full.md, What moves): a page comes 12px from the right with a fade; going
+// back, what it was opened from comes 12px from the left. Reduced motion keeps the fades only (CSS).
 function enter(node, how) {
   node.classList.remove("in-forward", "in-back");
   void node.offsetWidth; // start again, also when the last one has not finished
   node.classList.add(`in-${how}`);
 }
 const SETTLE = 160; // a switch finishes moving before its list is drawn again
-function openPage(view, deviceId = null) {
-  setMenu(false, false);
+function openPage(view, deviceId = null, from = page()) {
   for (const id of ["top", "log", "dock"]) $(id).classList.remove("in-back"); // or it plays again when they are shown
-  opened = deviceId;
+  opened = deviceId; backTo = from;
+  for (const n of document.querySelectorAll("#settings .back-to")) n.textContent = backWord();
   document.body.dataset.view = view;
   if (view === "settings") { showCat(""); openSettings(); loadAccounts(); loadMcp(); }
   if (view === "device") readRoom(deviceId);
   drawn = ""; renderPage();
   const pane = view === "settings" ? $("settings") : $("devices");
   pane.scrollTop = 0;
-  enter(pane.firstElementChild, "forward");
+  enter(pane.firstElementChild, goingBack ? "back" : "forward");
   markCurrent();
 }
+// backTo may also be a page to open again (a note opened from a topic goes back to the topic): a
+// function, with the word its back button says.
+let goingBack = false;
 function closePage() {
-  document.body.dataset.view = "chat"; opened = null; setMenu(true); scrollDown(true);
-  if (docked.matches) for (const id of ["top", "log", "dock"]) enter($(id), "back"); // no menu slides in: the conversation comes back from the left
+  opened = null;
+  if (typeof backTo === "function") { goingBack = true; try { backTo(); } finally { goingBack = false; } return; }
+  if (backTo !== "chat") { showTab(backTo, true); return; }
+  document.body.dataset.view = "chat"; scrollDown(true); markCurrent();
+  for (const id of ["top", "log", "dock"]) enter($(id), "back");
 }
-// A computer (1024px and wider, as in index.html): the menu stays at the left as a sidebar, never over
-// the page, so there is nothing to open, drag or make inert; it shows which page is open beside it.
-const docked = matchMedia("(min-width: 1024px)");
+// A main page: its tab pressed, or gone back to. Its tab pressed again: back to its top.
+function showTab(name, back = false) {
+  const pane = $(TAB_PANE[name]);
+  if (page() === name) { pane.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  opened = null;
+  if (name === "home") showDash(); // home.js
+  else {
+    tab = name; document.body.dataset.view = name;
+    if (name === "chats") loadConversations();
+    if (name === "devices") loadDevices();
+    if (name === "notes") { loadNotes(); libraryShown(); } // notes.js
+    markCurrent();
+  }
+  if (back) enter(pane.firstElementChild, "back");
+}
+for (const b of document.querySelectorAll("#tabs button")) b.addEventListener("click", () => showTab(b.dataset.tab));
+// The conversation, from a main page (홈's box or its row, 대화), a page over one (이 노트로 대화) or itself
+// (+); its back goes to that main page.
+function showChat() {
+  if (page() !== "chat") { chatBack = tab = TABS.includes(page()) ? page() : tab; $("open-home").querySelector("span").textContent = backWord(chatBack); }
+  opened = null; document.body.dataset.view = "chat";
+  scrollDown(true); markCurrent();
+}
+$("open-home").addEventListener("click", () => showTab(chatBack, true));
 function markCurrent() {
-  const view = page(), mark = (n, on) => (on ? n.setAttribute("aria-current", "page") : n.removeAttribute("aria-current"));
-  mark($("open-settings"), view === "settings");
-  mark($("add-device"), view === "add");
-  for (const r of $("menu-devices").querySelectorAll("button.device")) mark(r, view === "device" && r.dataset.id === opened);
+  for (const b of document.querySelectorAll("#tabs button")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  moveDrop();
 }
-const backWord = () => (docked.matches ? "대화" : "메뉴"); // where back goes: the menu, or beside it the conversation
-docked.addEventListener("change", () => {
-  setMenu(false, false);
-  for (const n of document.querySelectorAll(".back-to")) n.textContent = backWord();
-});
-
-// The menu. It follows the finger from the left edge and from itself, and opens or closes on letting go
-// by how far and how fast it went. While it is open the rest of the app is inert: Tab stays in it,
-// Escape closes it.
-let menuOpen = false;
-const menu = $("menu"), scrim = $("scrim");
-function setMenu(open, focus = true) {
-  const side = docked.matches;
-  menuOpen = open && !side;
-  document.body.classList.toggle("menu", menuOpen);
-  menu.style.transform = ""; scrim.style.opacity = "";
-  menu.inert = !menuOpen && !side;
-  for (const id of ["top", "log", "dock", "devices", "settings"]) $(id).inert = menuOpen;
-  if (menuOpen) { loadDevices(); loadConversations(); if (focus) menu.focus({ preventScroll: true }); } // the menu itself: Tab goes on to its first row
-  else if (side) { loadConversations(); if (open && focus) menu.focus({ preventScroll: true }); }
-  else if (focus && page() === "chat") $("open-menu").focus({ preventScroll: true });
-  markCurrent();
+// 리퀴드 글래스 on a phone: the tab in use sits on a drop of glass, which runs to the next tab chosen, drawn out
+// on the way and settling with a little give, its icon swelling as it arrives (as iOS 26's tab bar does). Put
+// in place without moving when the bar is drawn again (the glass turned on, the screen turned).
+function moveDrop(animate = true) {
+  let drop = $("tabs").querySelector(".tab-drop");
+  if (!drop) { drop = $("tabs").appendChild(el("span", "tab-drop")); drop.setAttribute("aria-hidden", "true"); }
+  const now = $("tabs").querySelector("[aria-current=page]"), was = drop.dataset.x;
+  if (!now || getComputedStyle(drop).display === "none") { delete drop.dataset.x; return; }
+  const x = now.offsetLeft, w = now.offsetWidth;
+  drop.style.width = `${w}px`; drop.style.transform = `translateX(${x}px)`; drop.dataset.x = x;
+  if (!animate || was === undefined || Number(was) === x || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const from = Number(was), stretch = 1 + Math.min(0.35, Math.abs(x - from) / w / 4);
+  drop.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${(from + x) / 2}px) scale(${stretch}, ${2 - stretch})`, offset: 0.4 }, { transform: `translateX(${x}px)` }],
+    { duration: 560, easing: "cubic-bezier(.3, 1.25, .45, 1)" });
+  now.querySelector("svg")?.animate([{ scale: 1 }, { scale: 1.18, offset: 0.45 }, { scale: 1 }], { duration: 480, easing: "cubic-bezier(.3, 1.4, .5, 1)" });
 }
-setMenu(false, false);
+addEventListener("resize", () => moveDrop(false));
+const backWord = (to = backTo) => typeof to === "function" ? to.word : ({ home: "홈", chats: "대화", devices: "기기", notes: "노트", chat: "대화" })[to] ?? "홈";
 for (const n of document.querySelectorAll(".back-to")) n.textContent = backWord();
-$("open-menu").addEventListener("click", () => setMenu(true));
-scrim.addEventListener("click", () => setMenu(false));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (menuOpen) { e.preventDefault(); setMenu(false); return; }
-  if (page() === "chat" || typing(e.target)) return;
+  if (page() === "home" && dashEditing && !typing(e.target)) { e.preventDefault(); editDash(false); return; }
+  if (page() === "chat" || TABS.includes(page()) || typing(e.target)) return;
   e.preventDefault();
   const inCat = $("settings-body").querySelector(".cat-home").hidden; // a category of settings is open
   const open = document.querySelector("#settings .cat:not([hidden]) .cat-back");
   if (page() === "settings" && inCat) showCat(open?.dataset.back ?? ""); else closePage();
 });
-let ticks = 0; // the menu and a device's page every 5 seconds; the top bar's 집 every 30
-setInterval(() => { if (document.visibilityState === "visible" && (menuOpen || docked.matches || page() === "device" || ++ticks % 6 === 0)) loadDevices(); }, 5000);
+let ticks = 0; // 기기, a device's page and 홈 every 5 seconds; the text box's 집 every 30
+setInterval(() => { if (document.visibilityState === "visible" && (["devices", "device", "home"].includes(page()) || ++ticks % 6 === 0)) loadDevices(); }, 5000);
 loadDevices();
-{
-  const EDGE = 24; // a swipe that starts this close to the left edge opens the menu
-  let drag = null; // { x0, y0, t0, open, width, dx, sideways }
-  addEventListener("touchstart", (e) => {
-    const t = e.touches[0];
-    if (e.touches.length !== 1 || docked.matches || (!menuOpen && (t.clientX > EDGE || page() !== "chat"))) return;
-    drag = { x0: t.clientX, y0: t.clientY, t0: performance.now(), open: menuOpen, width: menu.offsetWidth, dx: 0, sideways: null };
-  }, { passive: true });
-  addEventListener("touchmove", (e) => {
-    if (!drag) return;
-    const t = e.touches[0], dx = t.clientX - drag.x0, dy = t.clientY - drag.y0;
-    drag.sideways ??= Math.abs(dx) > 8 || Math.abs(dy) > 8 ? Math.abs(dx) > Math.abs(dy) : null;
-    if (drag.sideways === false) { drag = null; return; } // a scroll: not the menu's
-    if (!drag.sideways) return;
-    e.preventDefault();
-    drag.dx = dx;
-    const shown = Math.min(1, Math.max(0, (drag.open ? drag.width + dx : dx) / drag.width)); // 0 closed, 1 open
-    document.body.classList.add("dragging", "menu");
-    menu.style.transform = `translateX(${(shown - 1) * 100}%)`;
-    scrim.style.opacity = String(shown);
-  }, { passive: false });
-  addEventListener("touchend", () => {
-    if (!drag) return;
-    const d = drag; drag = null;
-    document.body.classList.remove("dragging");
-    if (!d.sideways) { if (!d.open) document.body.classList.remove("menu"); return; }
-    const speed = d.dx / (performance.now() - d.t0); // px per ms, + to the right
-    const shown = (d.open ? d.width + d.dx : d.dx) / d.width;
-    setMenu(speed > 0.4 || (speed > -0.4 && shown > 0.5));
-  });
-}
 
 // A row in a list: a name, a line under it, and sometimes a button.
 function row(name, sub, button) {
@@ -874,7 +937,7 @@ const PIC = {
   motion: "M3 12h4l3-7 4 14 3-7h4", // when it last moved
 };
 const picture = (pic) => el("span", "pic", icon(PIC[pic] ?? PIC.phone));
-function backToMenu() {
+function backButton() {
   const b = el("button", "back", icon("M15 6l-6 6 6 6"));
   b.type = "button"; b.append(text("span", "back-to", backWord()));
   b.addEventListener("click", closePage);
@@ -887,20 +950,13 @@ function showCat(cat) {
   $("settings-body").querySelector(".cat-home").hidden = !!cat;
   for (const n of document.querySelectorAll("#settings .cat")) n.hidden = n.dataset.cat !== cat;
   if (!cat) renderSums();
+  if (cat === "widgets") renderWidgetSettings(); // home.js
   $("settings").scrollTop = 0;
   enter($("settings-body"), "forward");
 }
 for (const b of document.querySelectorAll("#settings .cat-row")) b.addEventListener("click", () => showCat(b.dataset.cat));
 for (const b of document.querySelectorAll("#settings .cat-back")) b.addEventListener("click", () => showCat(b.dataset.back ?? ""));
 $("voice-row").addEventListener("click", () => showCat("voice-pick"));
-// The menu's tabs, remembered on this device.
-const menuTab = (tab) => { menu.dataset.tab = tab; localStorage.setItem("kkachi.menuTab", tab); };
-const pickMenuTab = (tab) => { menuTab(tab); for (const i of document.querySelectorAll("input[name=menu-tab]")) i.checked = i.value === tab; };
-for (const input of document.querySelectorAll("input[name=menu-tab]")) {
-  input.checked = input.value === (localStorage.getItem("kkachi.menuTab") || "chat");
-  input.addEventListener("change", () => menuTab(input.value));
-}
-menu.dataset.tab = localStorage.getItem("kkachi.menuTab") || "chat";
 const iconButton = (path, label, click) => { const b = el("button", "icon-btn", icon(path)); b.type = "button"; b.setAttribute("aria-label", label); b.addEventListener("click", click); return b; };
 const switchFor = (on, label, flip) => {
   const sw = el("button", "switch", "<i></i>");
@@ -909,7 +965,7 @@ const switchFor = (on, label, flip) => {
   return sw;
 };
 
-// ---- the devices: listed in the menu; one opened is a page with its room and what Kkachi may use ----
+// ---- the devices: listed in 기기; one opened is a page with its room and what Kkachi may use ----
 let devices = [], listed = true, opened = null; // as last read; listed: the list came; opened: the device on its page
 const reading = new Map(); // device id → { sensors, sound, photo }: each null (reading), an object, or { error }
 let reach = null; // the last answer from home: "ok", "devices" (home answers, its device list did not) or "down"
@@ -920,7 +976,7 @@ async function loadDevices() {
   reach = r ? "ok" : res ? "devices" : "down";
   if (r) devices = r.devices;
   renderHome();
-  renderMenuDevices();
+  renderDeviceList();
   renderPage();
 }
 function renderHome() {
@@ -934,15 +990,15 @@ function renderHome() {
   b.replaceChildren(el("span", `dot ${cls}${changed ? " changed" : ""}`), w);
   b.setAttribute("aria-label", t("{words}. 기기 보기", { words: t(words) }));
 }
-$("home").addEventListener("click", () => { pickMenuTab("devices"); setMenu(true); });
+$("home").addEventListener("click", () => showTab("devices"));
 const stateOf = (d) => (!d.allowed ? "허용을 기다려요" : !d.online ? "꺼져 있어요" : !d.armed ? "켜져 있어요. 화면을 한 번 눌러야 소리를 써요" : "켜져 있어요");
 const shortState = (d) => (!d.allowed ? "허용을 기다려요" : !d.online ? "꺼져 있어요" : !d.armed ? "화면을 한 번 눌러야 해요" : "켜져 있어요");
 const CHEV = '<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>';
-let menuDrawn = "";
-function renderMenuDevices() {
+let listDrawn = "";
+function renderDeviceList() {
   const key = JSON.stringify([devices, listed]);
-  if (key === menuDrawn) return; // redrawing under a finger loses the tap
-  menuDrawn = key;
+  if (key === listDrawn) return; // redrawing under a finger loses the tap
+  listDrawn = key;
   const rows = devices.map((d) => {
     const r = el(d.allowed ? "button" : "div", "device item", '<span><span class="name"></span><span class="sub"></span></span>');
     r.querySelector(".name").textContent = d.name;
@@ -959,22 +1015,21 @@ function renderMenuDevices() {
     } else {
       const allow = text("button", "play allow", "허용");
       allow.type = "button"; allow.setAttribute("aria-label", t("{name} 허용", { name: d.name }));
-      allow.addEventListener("click", async () => { const res = await fetch(`/api/device/${d.id}/allow`, { method: "POST" }); if (res.ok) { devices = (await res.json()).devices; renderMenuDevices(); } else toast("허용하지 못했어요"); });
+      allow.addEventListener("click", async () => { const res = await fetch(`/api/device/${d.id}/allow`, { method: "POST" }); if (res.ok) { devices = (await res.json()).devices; renderDeviceList(); } else toast("허용하지 못했어요"); });
       r.append(allow);
     }
     return r;
   });
-  $("menu-devices").replaceChildren(...(!listed ? [el("div", "loading", "기기 목록을 불러오지 못했어요")]
+  $("device-list").replaceChildren(...(!listed ? [el("div", "loading", "기기 목록을 불러오지 못했어요")]
     : rows.length ? rows : [el("div", "loading", "아직 없어요. 기기 추가에서 붙여요")]));
-  markCurrent();
 }
 $("add-device").addEventListener("click", () => openPage("add"));
-$("open-settings").addEventListener("click", () => openPage("settings"));
 
 // The page showing, unless nothing it shows has changed: redrawing under a finger loses the tap.
 let drawn = "";
 function renderPage() {
   const view = page(), d = devices.find((x) => x.id === opened);
+  if (view === "home") { globalThis.fillDash?.(); return; } // its devices widget (home.js, loaded after this)
   if (view !== "device" && view !== "add") return;
   const key = JSON.stringify([view, opened, view === "device" && [devices, listed, d && reading.get(d.id)]]);
   if (key === drawn) return;
@@ -999,10 +1054,10 @@ function renderAdd() {
   for (const [title, words] of [
     ["이 주소를 여세요", "안 쓰는 폰이나 태블릿의 Safari 나 Chrome 에서요. 그 기기도 이 폰과 같은 Tailscale 계정에 로그인해 있어야 열려요."],
     ["이름을 붙이고 화면을 한 번 누르세요", "거실, 주방처럼 둔 곳의 이름이 좋아요. 그때 마이크, 카메라, 움직임, 위치 권한을 한꺼번에 물어요."],
-    ["여기서 허용하세요", "메뉴의 기기 탭에 허용을 기다리는 기기로 나타나요."],
+    ["여기서 허용하세요", "기기 탭에 허용을 기다리는 기기로 나타나요."],
     ["화면을 켜 두세요", "자동 잠금을 꺼 두고 충전기에 꽂아 두면 좋아요."],
   ]) { const li = el("li"); li.append(text("span", "name", title), text("span", "sub", words)); steps.append(li); }
-  $("devices-body").replaceChildren(backToMenu(), text("h1", "", "기기 추가"), text("p", "lede", "안 쓰는 폰이나 태블릿이 그 방에서 까치의 눈과 귀와 입이 돼요. 앱은 깔지 않아요."), address, steps);
+  $("devices-body").replaceChildren(backButton(), text("h1", "", "기기 추가"), text("p", "lede", "안 쓰는 폰이나 태블릿이 그 방에서 까치의 눈과 귀와 입이 돼요. 앱은 깔지 않아요."), address, steps);
 }
 
 // What is happening in a device's room, read when it is opened (POST /api/device/<id>/read).
@@ -1045,7 +1100,7 @@ function roomRows(r = {}, name = "") {
 }
 function renderDevice(d) {
   const r = reading.get(d.id) ?? {};
-  const parts = [backToMenu(), text("h1", "", d.name), text("p", "lede", d.online ? `${t(stateOf(d))}${LANG === "en" ? "" : "."}` : "꺼져 있어요. 그 기기에서 기기 페이지를 열어 두면 다시 켜져요.")];
+  const parts = [backButton(), text("h1", "", d.name), text("p", "lede", d.online ? `${t(stateOf(d))}${LANG === "en" ? "" : "."}` : "꺼져 있어요. 그 기기에서 기기 페이지를 열어 두면 다시 켜져요.")];
   if (d.online) {
     const head = el("div", "title-row sub-head");
     head.append(text("h2", "", "지금 이 방"), iconButton("M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7", "다시 읽기", () => readRoom(d.id, ["sensors", "sound", "brightness", ...(r.photo ? ["photo"] : [])])));
@@ -1382,19 +1437,47 @@ function ownForm() {
   });
 }
 
-// 새 대화: the + at the top right, and the menu row
-async function newChat() {
-  const r = await fetch("/api/new-conversation", { method: "POST" });
-  if (!r.ok) { toast("새 대화를 시작하지 못했어요"); return; }
+// A new conversation on the server, and an empty transcript. Also from 홈's box, which then sends at once.
+async function freshConversation() {
+  const r = await fetch("/api/new-conversation", { method: "POST" }).catch(() => null);
+  if (!r?.ok) { toast("새 대화를 시작하지 못했어요"); return false; }
   turnId++; stopPlayback();
-  if ($("log").querySelector(".turn") && !matchMedia("(prefers-reduced-motion: reduce)").matches) { // the old one fades out first
+  if (page() === "chat" && $("log").querySelector(".turn") && !matchMedia("(prefers-reduced-motion: reduce)").matches) { // the old one fades out first
     $("log").classList.add("leaving");
     await new Promise((r) => setTimeout(r, 160));
     $("log").classList.remove("leaving");
   }
   clearTranscript(true); shownConversation = null;
-  document.body.dataset.view = "chat"; setMenu(false, false);
-  ready();
+  pinNotes(null);
+  return true;
+}
+// 이 노트로 대화 (a note, a topic or a tag): a new conversation with the notes waiting over the text box,
+// for a question typed or spoken about them. They go with the next message (the server names them in
+// its header, prompts/kkachi.md) and are taken off then; × takes them off before.
+let aboutNotes = null; // { label, paths }
+function pinNotes(p) {
+  aboutNotes = p?.paths.length ? p : null;
+  const box = $("pinned");
+  box.replaceChildren();
+  say.placeholder = t(aboutNotes ? (aboutNotes.paths.length > 1 ? "이 노트들에 대해 물어보세요" : "이 노트에 대해 물어보세요") : "메시지를 입력하세요");
+  if (!aboutNotes) return;
+  const chip = el("span", "chip note-ref", icon(NOTE_PATH));
+  chip.append(text("span", "", aboutNotes.paths.length > 1 ? t("{label} · 노트 {n}개", { label: aboutNotes.label, n: aboutNotes.paths.length }) : aboutNotes.label));
+  const remove = el("button", "unpin", "×"); remove.type = "button"; remove.setAttribute("aria-label", "노트 빼기");
+  remove.addEventListener("click", () => { pinNotes(null); say.focus(); });
+  chip.append(remove);
+  box.append(chip);
+}
+async function startChatWith(p) {
+  if (!(await freshConversation())) return;
+  pinNotes(p);
+  showChat(); ready();
+  say.focus({ preventScroll: true });
+}
+// 새 대화: the + at the top right of the conversation, and 대화's button
+async function newChat() {
+  if (!(await freshConversation())) return;
+  showChat(); ready();
   toast("새 대화를 시작했어요");
 }
 $("new-conversation").addEventListener("click", newChat);
@@ -1452,28 +1535,33 @@ async function shrink(file) {
   const url = canvas.toDataURL("image/jpeg", 0.85);
   return { data: url.slice(url.indexOf(",") + 1), mimeType: "image/jpeg" };
 }
-function renderAttachments() {
-  $("attachments").replaceChildren(...attached.map((img, i) => {
+// The photos waiting to be sent (here, or in 홈's box), each with × to take it out.
+function photoThumbs(list, changed) {
+  return list.map((img, i) => {
     const thumb = el("div", "thumb");
     const im = new Image(); im.src = dataUrl(img); im.alt = t("첨부한 사진 {n}", { n: i + 1 });
     const remove = el("button"); remove.type = "button"; remove.textContent = "×"; remove.setAttribute("aria-label", "사진 빼기");
-    remove.addEventListener("click", () => { attached.splice(i, 1); renderAttachments(); });
+    remove.addEventListener("click", () => { list.splice(i, 1); changed(); });
     thumb.append(im, remove);
     return thumb;
-  }));
+  });
+}
+function renderAttachments() {
+  $("attachments").replaceChildren(...photoThumbs(attached, renderAttachments));
   grow();
 }
-$("photo-input").addEventListener("change", async (e) => {
-  const picked = [...e.target.files];
-  e.target.value = ""; // picking the same photo again still fires
-  const files = picked.slice(0, MAX_PHOTOS - attached.length);
+// Photos picked in a file input: added to the list, as many as can be sent.
+async function takePhotos(input, list) {
+  const picked = [...input.files];
+  input.value = ""; // picking the same photo again still fires
+  const files = picked.slice(0, MAX_PHOTOS - list.length);
   if (picked.length > files.length) toast(t("사진은 {n}장까지 보낼 수 있어요", { n: MAX_PHOTOS }));
   for (const f of files) {
-    try { attached.push(await shrink(f)); }
+    try { list.push(await shrink(f)); }
     catch (err) { diag("photo failed", { type: f.type, err: String(err) }); toast("이 사진은 열 수 없어요"); }
   }
-  renderAttachments();
-});
+}
+$("photo-input").addEventListener("change", async (e) => { await takePhotos(e.target, attached); renderAttachments(); });
 function addToDraft(text) {
   const draft = say.value.trimEnd();
   say.value = draft ? `${draft} ${text}` : text;
@@ -1556,16 +1644,17 @@ $("compose").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = say.value.trim();
   if (!text && !attached.length) return;
-  const images = attached;
-  attached = []; renderAttachments();
+  const images = attached, notes = aboutNotes?.paths ?? [];
+  attached = []; renderAttachments(); pinNotes(null);
   say.value = ""; grow();
-  sendMessage(text, images);
+  sendMessage(text, images, notes);
 });
 
 clearTranscript();
 // ?demo=<state> renders a sample screen for design review (no audio, no requests).
 const demo = new URLSearchParams(location.search).get("demo");
 if (new URLSearchParams(location.search).get("theme") === "light") document.documentElement.dataset.theme = "light";
+if (demo) document.body.dataset.view = "chat"; // the sample screens are of the conversation
 if (demo === "settings") openPage("settings");
 else if (demo) {
   const hints = { recording: "듣고 있어요. 다시 누르면 받아적어요", transcribing: "받아적는 중…" };
@@ -1604,7 +1693,7 @@ else if (demo) {
 }
 
 // ---- conversations (Pi's sessions, src/conversations.ts): the one going on is shown again when the
-// app opens (iOS often closes a home-screen app), and the menu's 대화 tab lists them to go back to ----
+// app opens (iOS often closes a home-screen app), and 대화 lists them to go back to ----
 let shownConversation = null;
 const restored = new Set(); // device turns shown from the conversation: not again from the feed
 let restoredAt = 0;
@@ -1615,7 +1704,7 @@ async function restoreConversation(id = null) {
   clearTranscript();
   restoring = true;
   for (const turn of r.turns.slice(-MAX_TURNS)) {
-    const v = addTurn(turn.text + (turn.photos ? `${turn.text ? " " : ""}${t("(사진 {n}장)", { n: turn.photos })}` : ""), [], turn.from ? t("{from}에서", { from: turn.from }) : null);
+    const v = addTurn(turn.text + (turn.photos ? `${turn.text ? " " : ""}${t("(사진 {n}장)", { n: turn.photos })}` : ""), [], turn.from ? t("{from}에서", { from: turn.from }) : null, false, turn.notes ?? []);
     if (turn.reply) { v.stream(turn.reply); v.finish(); } else if (turn.failed) v.fail("답하지 못했어요"); else v.finish();
     if (turn.from) restored.add(`${turn.from}|${turn.text}`);
   }
@@ -1624,8 +1713,8 @@ async function restoreConversation(id = null) {
 }
 async function loadConversations() {
   const r = await fetch("/api/conversations").then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  if (!r) { $("menu-history").replaceChildren(el("div", "loading", "불러오지 못했어요")); return; }
-  $("menu-history").replaceChildren(...(r.list.length ? r.list.map((c) => {
+  if (!r) { $("chat-list").replaceChildren(el("div", "loading", "불러오지 못했어요")); return; }
+  $("chat-list").replaceChildren(...(r.list.length ? r.list.map((c) => {
     const now = c.id === r.current;
     const b = el("button", "device conv" + (now ? " current" : ""), '<span><span class="name"></span><span class="sub"></span></span>');
     b.type = "button";
@@ -1643,8 +1732,112 @@ async function openConversation(id, now) {
     turnId++; stopPlayback();
   }
   if (!now || shownConversation !== id) await restoreConversation(id);
-  document.body.dataset.view = "chat"; setMenu(false, false); ready();
+  showChat(); ready();
 }
+
+// ---- the notes (the memory repo, src/notes.ts): the 노트 page lists them by where they are kept,
+// newest first, or finds them by their words; one opened is a page, its links to other notes open in the
+// app and the notes linking to it are under it. A memo written here goes to inbox/ as a note of its own ----
+const SHELVES = { projects: "프로젝트", areas: "생활·업무", resources: "자료", inbox: "정리 전", archive: "보관" }; // the repo's folders (AGENTS.md)
+const shelfOf = (path) => SHELVES[path.split("/")[0]] ?? "기타";
+const day = (s) => {
+  const [y, m, d] = s.split("-").map(Number);
+  if (!d) return s;
+  return new Date(y, m - 1, d).toLocaleDateString(LANG === "en" ? "en-US" : "ko-KR", { year: y === new Date().getFullYear() ? undefined : "numeric", month: "long", day: "numeric" });
+};
+let notesSeq = 0, notesDrawn = "", notesTimer = 0;
+async function loadNotes() {
+  const q = $("note-search").value.trim(), seq = ++notesSeq;
+  const r = await fetch(q ? `/api/notes?q=${encodeURIComponent(q)}` : "/api/notes").then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (!q) for (const n of r?.notes ?? []) noteTitles.set(n.path, n.title);
+  if (seq === notesSeq) renderNoteList(r?.notes ?? null, q);
+}
+function renderNoteList(notes, q) {
+  const key = JSON.stringify([notes, q]);
+  if (key === notesDrawn) return; // redrawing under a finger loses the tap
+  notesDrawn = key;
+  const button = (n, sub) => noteRow(n, sub), group = groupOf;
+  let parts;
+  if (!notes) parts = [el("div", "loading", "불러오지 못했어요")];
+  else if (q) parts = notes.length ? [group(notes.map((n) => button(n, n.line || day(n.updated))))] : [el("div", "loading", "찾는 노트가 없어요")];
+  else if (!notes.length) parts = [el("div", "loading", "아직 노트가 없어요. 기억해 둘 것을 까치에게 말해 보세요")];
+  else {
+    parts = [];
+    for (const shelf of [...Object.values(SHELVES), "기타"]) {
+      const here = notes.filter((n) => shelfOf(n.path) === shelf);
+      if (here.length) parts.push(text("h2", "", shelf), group(here.map((n) => button(n, day(n.updated)))));
+    }
+  }
+  $("note-list").replaceChildren(...parts);
+}
+$("note-search").addEventListener("input", () => { clearTimeout(notesTimer); notesTimer = setTimeout(loadNotes, 200); });
+$("note-search").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } }); // the keyboard's search key: done typing
+loadNotes();
+// A note in a list: its title, and under it when it changed (or the line a search found).
+function noteRow(n, sub, from = null) {
+  const b = el("button", "device note-row", '<span><span class="name"></span><span class="sub"></span></span>');
+  b.type = "button"; b.dataset.path = n.path;
+  b.querySelector(".name").textContent = n.title;
+  b.querySelector(".sub").textContent = sub;
+  b.addEventListener("click", () => openNote(n.path, from ?? page())); // back goes to the list it is in
+  return b;
+}
+const groupOf = (rows) => { const g = el("div", "group"); g.append(...rows); return g; };
+
+async function openNote(path, from = page()) {
+  openPage("note", path, from);
+  const body = $("devices-body");
+  body.replaceChildren(backButton(), el("div", "loading", "불러오는 중…"));
+  const n = await fetch(`/api/note?path=${encodeURIComponent(path)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (page() !== "note" || opened !== path) return; // another was opened meanwhile
+  if (!n) { body.replaceChildren(backButton(), text("h1", "", "노트를 열지 못했어요"), text("p", "lede", "옮겨졌거나 지워졌을 수 있어요.")); return; }
+  const md = el("div", "md note-body");
+  renderMarkdown(md, n.body);
+  // A relative link to another note ("../trip/plan.md") opens it here; anything else opens in the browser.
+  for (const a of md.querySelectorAll("a[href]")) {
+    const href = a.getAttribute("href");
+    if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) continue;
+    let to;
+    try { to = decodeURIComponent(new URL(href, `https://notes/${n.path}`).pathname.slice(1)); } catch { continue; }
+    if (!to.endsWith(".md")) continue;
+    a.removeAttribute("target"); a.removeAttribute("rel");
+    a.addEventListener("click", (e) => { e.preventDefault(); openNote(to, from); });
+  }
+  const parts = [backButton(), text("h1", "", n.title), text("p", "lede", `${t(shelfOf(n.path))} · ${day(n.updated)}`), noteTools(n, from), md, noteNeighbours(n, from)]; // notes.js
+  if (n.backlinks.length) parts.push(text("h2", "", "이 노트를 가리키는 노트"), groupOf(n.backlinks.map((b) => noteRow(b, `${t(shelfOf(b.path))} · ${day(b.updated)}`, from))));
+  body.replaceChildren(...parts);
+}
+
+// A memo: written here, saved at once as a note in inbox/ (POST /api/notes/memo), sorted by the librarian later.
+function memoForm(done) {
+  const box = el("div", "memo");
+  const area = el("textarea");
+  area.placeholder = "떠오른 것을 적어 두세요"; area.setAttribute("aria-label", "메모");
+  const save = button("저장", async () => {
+    const words = area.value.trim();
+    if (!words) { area.focus(); return; }
+    save.disabled = true; save.textContent = t("저장하는 중…");
+    const r = await post("/api/notes/memo", { text: words });
+    save.disabled = false; save.textContent = t("저장");
+    if (!r.ok) { toast("저장하지 못했어요"); return; }
+    area.value = "";
+    toast("정리 전에 넣었어요");
+    loadNotes();
+    done();
+  }, "play primary");
+  area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); } }); // a keyboard: ⌘/Ctrl+Enter saves
+  box.append(area, actions(save));
+  return box;
+}
+function openMemo(from = page()) {
+  openPage("memo", null, from);
+  const form = memoForm(closePage);
+  $("devices-body").replaceChildren(backButton(), text("h1", "", "메모"), text("p", "lede", "정리 전에 들어가고, 까치가 노트를 정리할 때 알맞은 곳으로 옮겨요."), form);
+  form.querySelector("textarea").focus();
+}
+$("new-memo").addEventListener("click", () => openMemo());
+
+// 홈, the first screen, is in home.js.
 
 // ---- the feed (docs/bus.md): conversations on spare devices and messages sent to the phone ----
 // Listened to while the app is open. The last event id is kept, so reopening shows what came
@@ -1678,12 +1871,13 @@ function showFeedItem(item) {
   v.stream(item.text || "");
   v.finish();
   scrollDown(true); // said elsewhere: easy to miss below, so it is brought into view
+  if (page() === "home") loadDash(); // its conversation widget
   const fresh = Date.now() - Date.parse(item.at) < 15_000;
   if (item.speak && fresh && readAloud() && ctx && item.text) spoken(item.text).then((buf) => buf && play(buf));
 }
 restoreConversation().finally(openFeed); // the conversation first, then what came meanwhile
 // The voice setting decides how replies are read aloud, so it is needed before the first one.
-fetch("/api/settings").then((r) => r.json()).then((j) => { saved ??= j.settings; useLang(j.settings.lang); }).catch(() => {});
+fetch("/api/settings").then((r) => r.json()).then((j) => { saved ??= j.settings; useLook(j.settings.look); useLang(j.settings.lang); }).catch(() => {});
 function useLang(lang) {
   if (!lang || lang === LANG) return;
   localStorage.setItem("kkachi.lang", lang);

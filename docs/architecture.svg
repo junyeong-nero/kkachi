@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1010" width="1500" height="1010" font-family="SUIT Variable, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6470"/></marker>
-    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f8a80"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b74100"/></marker>
     <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3d7fae"/></marker>
     <style>
       .h { font-size: 15px; font-weight: 700; fill: #1d232b; }
@@ -12,10 +12,10 @@
       .sub { fill: #f3f5f7; }
       .core { fill: #f7f9fa; stroke: #b9c2cb; stroke-width: 1.4; }
       .svc { fill: #f2f7fb; stroke: #3d7fae; stroke-width: 1.4; }
-      .teal { fill: #e6f3f1; stroke: #1f8a80; stroke-width: 1.2; }
+      .acc { fill: #f7ece8; stroke: #b74100; stroke-width: 1.2; } /* accent-soft and accent (까치, light) */
       .badge { font-size: 11px; font-weight: 700; }
       .ln { stroke: #5b6470; stroke-width: 1.6; fill: none; }
-      .lt { stroke: #1f8a80; stroke-width: 2.2; fill: none; }
+      .lt { stroke: #b74100; stroke-width: 2.2; fill: none; }
       .lb { stroke: #3d7fae; stroke-width: 2.2; fill: none; }
       .ld { stroke: #5b6470; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
     </style>
@@ -32,13 +32,13 @@
   <!-- ===== 접속하는 쪽 ===== -->
   <text x="30" y="96" class="col">접속하는 쪽</text>
 
-  <rect x="30" y="106" width="530" height="134" rx="14" class="teal"/>
+  <rect x="30" y="106" width="530" height="134" rx="14" class="acc"/>
   <text x="48" y="132" class="h">까치 홈</text>
-  <rect x="432" y="116" width="114" height="22" rx="11" fill="#1f8a80"/><text x="489" y="131" class="badge" fill="#fff" text-anchor="middle">개인 · 전체 권한</text>
-  <text x="48" y="158" class="t">글 · 받아쓰기 · 사진 첨부 → 답 스트리밍 · 출처 칩 · 소리로 읽기</text>
-  <text x="48" y="180" class="t"><tspan font-weight="700">대화</tspan> 집 밖에서도 · <tspan font-weight="700">기기</tspan> 방을 들여다보기 · 까치에게 열기</text>
-  <text x="48" y="202" class="t"><tspan font-weight="700">설정</tspan> 외형 · 소리 · 모델 · MCP</text>
-  <text x="48" y="226" class="m">core 에 붙음 · chat 에이전트</text>
+  <rect x="432" y="116" width="114" height="22" rx="11" fill="#b74100"/><text x="489" y="131" class="badge" fill="#fff" text-anchor="middle">개인 · 전체 권한</text>
+  <text x="48" y="158" class="t"><tspan font-weight="700">홈</tspan> 묻는 칸 · 위젯(날씨 · 일정 · 노트 · 프로젝트 · 기기) · 테마</text>
+  <text x="48" y="180" class="t"><tspan font-weight="700">대화</tspan> 글 · 받아쓰기 · 사진 → 답 스트리밍 · 출처와 기억함 칩 · 소리로 읽기</text>
+  <text x="48" y="202" class="t"><tspan font-weight="700">노트</tspan> 목록 · 주제 · 그래프 · 메모   <tspan font-weight="700">기기</tspan> 방 들여다보기 · 까치에게 열기</text>
+  <text x="48" y="226" class="m">core 에 붙음 · chat 에이전트 · 노트 · 날씨 · 일정은 core 가 읽어 줌</text>
 
   <rect x="600" y="106" width="540" height="134" rx="14" fill="#eef5fa" stroke="#3d7fae" stroke-width="1.2"/>
   <text x="618" y="132" class="h">기기: 안 쓰는 폰 · 태블릿 (/device)</text>
@@ -69,7 +69,7 @@
   <text x="30" y="346" class="col">kkachi-core · 127.0.0.1:4300 · src/</text>
   <rect x="30" y="354" width="530" height="430" rx="14" class="core"/>
 
-  <rect x="46" y="370" width="250" height="400" rx="10" class="teal"/>
+  <rect x="46" y="370" width="250" height="400" rx="10" class="acc"/>
   <text x="60" y="394" class="h">에이전트 루프 (Pi RPC)</text>
   <text x="60" y="420" class="t">대화 턴</text>
   <text x="60" y="440" class="m">받아쓰기 → 다듬기 → Pi → 문장별 TTS</text>
@@ -114,7 +114,7 @@
   <text x="618" y="452" class="t">list_devices · device_speak · device_snapshot</text>
   <text x="618" y="474" class="t">device_sound_level · device_sensors · device_light</text>
   <text x="618" y="500" class="t">음성: input → core 버스 → ack, 답은 device_reply (core 전용)</text>
-  <text x="618" y="524" class="t" font-weight="700" fill="#1f8a80">사진 · 측정값은 중계만 · 저장 안 함</text>
+  <text x="618" y="524" class="t" font-weight="700" fill="#b74100">사진 · 측정값은 중계만 · 저장 안 함</text>
   <text x="618" y="546" class="m">services/devices/</text>
 
   <rect x="600" y="574" width="540" height="210" rx="14" class="svc"/>
@@ -148,18 +148,19 @@
   <rect x="1180" y="570" width="290" height="62" rx="12" class="box"/>
   <text x="1196" y="594" class="h">Pi 확장 · 사용자 MCP</text>
   <text x="1196" y="616" class="m">웹 검색 · 브라우저 · 서브에이전트 (chat 만)</text>
-  <rect x="1180" y="642" width="290" height="142" rx="12" fill="#ffffff" stroke="#b9c2cb" stroke-dasharray="6 4"/>
-  <text x="1196" y="668" class="h">다른 MCP 서버 (추가 가능)</text>
-  <text x="1196" y="692" class="t">Home Assistant · 캘린더 …</text>
-  <text x="1196" y="714" class="t">kkachi.mcp.json 에 url 과</text>
-  <text x="1196" y="734" class="t">허용할 도구만 적으면</text>
-  <text x="1196" y="754" class="t">에이전트가 바로 씀</text>
+  <rect x="1180" y="642" width="290" height="72" rx="12" class="box"/>
+  <text x="1196" y="666" class="h">Open-Meteo · 캘린더 iCal</text>
+  <text x="1196" y="688" class="m">홈의 날씨 · 일정 위젯 ← core</text>
+  <text x="1196" y="705" class="m">일정은 iCal 주소를 넣었을 때만</text>
+  <rect x="1180" y="724" width="290" height="60" rx="12" fill="#ffffff" stroke="#b9c2cb" stroke-dasharray="6 4"/>
+  <text x="1196" y="748" class="h">다른 MCP 서버 (추가 가능)</text>
+  <text x="1196" y="770" class="m">Home Assistant … · kkachi.mcp.json 한 줄</text>
 
   <!-- ===== 저장 ===== -->
   <rect x="30" y="796" width="530" height="66" rx="12" class="box"/>
   <text x="46" y="820" class="h">data/ (git 밖, 비공개)</text>
-  <text x="46" y="844" class="m">settings · devices(토큰) · 검토 대기 대화 · pi-sessions(모델이 본 사진 포함) · mcp-tools-*.json · 로그</text>
-  <rect x="600" y="796" width="540" height="66" rx="12" class="teal"/>
+  <text x="46" y="844" class="m">settings · devices(토큰) · 검토 대기 대화 · pi-sessions(모델이 본 사진 포함) · mcp-tools · 로그</text>
+  <rect x="600" y="796" width="540" height="66" rx="12" class="acc"/>
   <text x="618" y="820" class="h">memory 레포 · kkachi-memory</text>
   <text x="618" y="844" class="m">Markdown 노트 + git (기억의 원본) · 턴 · 변경 · 정리 · 대화 정리 = 커밋 · 사진 · 센서 값 없음</text>
   <path d="M870 784 V792" class="ln" marker-end="url(#a)"/>
