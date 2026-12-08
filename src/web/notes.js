@@ -6,7 +6,7 @@
 
 const SHELF_ORDER = ["projects", "areas", "resources", "inbox", "archive"];
 const shelfKey = (path) => (SHELVES[path.split("/")[0]] ? path.split("/")[0] : "other");
-const FOLDER_PATH = "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z";
+const FOLDER_PATH = "folder";
 
 // ---- the library: every note, its links and topics, read again at most once a minute ----
 let library = null, libraryAt = 0, libraryLoading = null;
@@ -319,7 +319,7 @@ function drawGraph(box, nodes, edges, { small = false, center = null, open }) {
   svg.addEventListener("pointercancel", up);
   if (small) return;
   svg.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(local(e), s * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-  const again = iconButton("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "전체 보기", () => { moved = false; fit(); });
+  const again = iconButton("fit_screen", "전체 보기", () => { moved = false; fit(); });
   again.classList.add("fit");
   box.append(again);
 }

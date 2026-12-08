@@ -4,7 +4,7 @@
 // Read only. Repeating events are expanded for the common rules (RRULE FREQ DAILY/WEEKLY/MONTHLY/YEARLY
 // with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY), with EXDATE and moved occurrences (RECURRENCE-ID).
 
-import { googleEvents, googleSignIn } from "./google-calendar";
+import { googleAddEvent, googleEvents, googleSignIn } from "./google-calendar";
 
 export type CalEvent = { title: string; start: string; end: string; allDay: boolean; location?: string };
 
@@ -177,7 +177,9 @@ function soonest(events: CalEvent[], tz: string): CalEvent[] {
 export const icsUrl = (url: string) => url.trim().replace(/^webcal:\/\//i, "https://");
 export const validIcsUrl = (url: string) => /^(https?|webcal):\/\/[^\s]+$/i.test(url.trim());
 
-const DAYS = 8; // today and the week after it
+// 홈 shows the soonest events, as many as its widget has room for: the first NEXT from today, looked for up to
+// AHEAD days on. The calendar page reads a month at a time.
+const AHEAD = 366, NEXT = 20;
 let cache: { url: string; at: number; text: string } | null = null;
 let googleCache: { key: string; from: number; at: number; events: CalEvent[] } | null = null;
 // Read again after 10 minutes, or after a minute when wanted fresh (홈 pulled down to refresh).
@@ -189,8 +191,8 @@ export function todayStart(now: number, tz: string): number {
   return instant({ y: local.getUTCFullYear(), m: local.getUTCMonth() + 1, d: local.getUTCDate(), h: 0, mi: 0, s: 0 }, tz);
 }
 
-/** Today's and the next days' events from the address. */
-export async function upcoming(url: string, tz: string, now = Date.now(), fresh = false): Promise<CalEvent[]> {
+/** The address's calendar, read again when old. */
+async function icsText(url: string, now: number, fresh: boolean): Promise<string> {
   if (!cache || cache.url !== url || old(cache.at, now, fresh)) {
     const r = await fetch(icsUrl(url), { signal: AbortSignal.timeout(10_000), headers: { Accept: "text/calendar" } });
     if (!r.ok) throw new Error(`calendar ${r.status}`);
@@ -198,9 +200,17 @@ export async function upcoming(url: string, tz: string, now = Date.now(), fresh 
     if (!text.includes("BEGIN:VCALENDAR")) throw new Error("not an iCal calendar");
     cache = { url, at: now, text };
   }
-  const from = todayStart(now, tz);
-  return eventsIn(cache.text, from, from + DAYS * dayMs + 3_600_000, tz); // an hour more: a DST day is 25 hours
+  return cache.text;
 }
+
+/** The soonest events from the address, from today on. */
+export async function upcoming(url: string, tz: string, now = Date.now(), fresh = false): Promise<CalEvent[]> {
+  const from = todayStart(now, tz);
+  return soonest(eventsIn(await icsText(url, now, fresh), from, from + AHEAD * dayMs, tz), tz).slice(0, NEXT);
+}
+
+/** Midnight on the first of a month (m: 1 to 12, may run past 12) in a zone. */
+const monthStart = (y: number, m: number, tz: string) => instant({ y: y + Math.floor((m - 1) / 12), m: ((m - 1) % 12) + 1, d: 1, h: 0, mi: 0, s: 0 }, tz);
 
 export type CalendarSource = "google" | "ical";
 export type CalendarChoice = { source: CalendarSource; url: string; googleCalendars: string[] }; // src/settings.ts
@@ -212,11 +222,41 @@ export async function calendarEvents(c: CalendarChoice, agentDir: string, tz: st
   if (google) {
     const from = todayStart(now, tz), key = c.googleCalendars.join("\n");
     if (!googleCache || googleCache.key !== key || googleCache.from !== from || old(googleCache.at, now, fresh)) {
-      const events = await googleEvents(google, c.googleCalendars, from, from + DAYS * dayMs + 3_600_000, now);
-      googleCache = { key, from, at: now, events: soonest(events, tz) };
+      const events = await googleEvents(google, c.googleCalendars, from, from + AHEAD * dayMs, now, NEXT);
+      googleCache = { key, from, at: now, events: soonest(events, tz).slice(0, NEXT) };
     }
     return { connected: true, source: "google", events: googleCache.events };
   }
   if (c.url) return { connected: true, source: "ical", events: await upcoming(c.url, tz, now, fresh) };
   return { connected: false, source: null, events: [] };
+}
+
+/** The calendar page's month (m: 1 to 12): every event in it from the same source as 홈's, in order. `canAdd`:
+ * Google is signed in, so an event can be added (to its main calendar). Not cached: read when the page asks. */
+export async function monthEvents(c: CalendarChoice, agentDir: string, tz: string, y: number, m: number, now = Date.now()) {
+  const signedIn = googleSignIn(agentDir), google = c.source === "google" ? signedIn : null;
+  const from = monthStart(y, m, tz), to = monthStart(y, m + 1, tz), canAdd = !!signedIn;
+  if (google) return { connected: true, source: "google" as const, canAdd, events: soonest(await googleEvents(google, c.googleCalendars, from, to, now), tz) };
+  if (c.url) return { connected: true, source: "ical" as const, canAdd, events: soonest(eventsIn(await icsText(c.url, now, false), from, to, tz), tz) };
+  return { connected: false, source: null, canAdd, events: [] as CalEvent[] };
+}
+
+export type NewEvent = { title: string; date: string; allDay: boolean; start?: string; end?: string; endDate?: string; location?: string };
+/** An event added to the signed-in Google account's main calendar; 홈 reads its calendar anew after. */
+export async function addEvent(agentDir: string, tz: string, e: NewEvent) {
+  const google = googleSignIn(agentDir);
+  if (!google) throw new Error("Google 캘린더에 로그인해야 일정을 더할 수 있어요");
+  const day = /^\d{4}-\d{2}-\d{2}$/, time = /^\d{2}:\d{2}$/, title = String(e.title ?? "").trim();
+  if (!title || title.length > 500) throw new Error("제목을 적어 주세요");
+  if (!day.test(e.date) || (e.endDate && !day.test(e.endDate))) throw new Error("날짜가 올바르지 않아요");
+  const endDate = e.endDate || e.date;
+  if (endDate < e.date) throw new Error("끝나는 날이 시작보다 빨라요");
+  if (!e.allDay && (!time.test(e.start ?? "") || !time.test(e.end ?? "") || `${endDate}T${e.end}` <= `${e.date}T${e.start}`)) throw new Error("끝나는 시간이 시작보다 늦어야 해요");
+  const next = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + dayMs).toISOString().slice(0, 10); // all-day: the day after, as Google wants
+  await googleAddEvent(google, {
+    summary: title, ...(e.location?.trim() ? { location: e.location.trim().slice(0, 500) } : {}),
+    start: e.allDay ? { date: e.date } : { dateTime: `${e.date}T${e.start}:00`, timeZone: tz },
+    end: e.allDay ? { date: next(endDate) } : { dateTime: `${endDate}T${e.end}:00`, timeZone: tz },
+  });
+  googleCache = null;
 }

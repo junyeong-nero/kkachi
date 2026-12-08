@@ -11,17 +11,9 @@
 
 const SIZES = { small: "작게", wide: "넓게", large: "크게" };
 const ICONS = {
-  clock: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2",
-  weather: "M8 3v1.5M3.5 7.5H2M4.8 4.3l1 1M12.5 7.2A4 4 0 0 0 5 9M9 20h8a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8 13a3.5 3.5 0 0 0 1 7z",
-  calendar: "M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4",
-  chat: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
-  memo: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
-  devices: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
-  notes: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
-  projects: "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
-  inbox: "M4 13l3-8h10l3 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h5l1 3h4l1-3h5",
-  place: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z",
-};
+  clock: "schedule", weather: "partly_cloudy_day", calendar: "calendar_month", chat: "chat_bubble", memo: "edit_note",
+  devices: "smartphone", notes: "description", projects: "folder", inbox: "inbox", place: "location_on",
+}; // Material Symbols' names (symbols.js)
 // ---- the widgets (docs/widgets.md): each is one registerWidget({...}); the built-in ones are below, others
 // in widgets/*.js, loaded after this file and before 홈 is drawn.
 //   id, name and note (위젯 추가), icon (its label's path), sizes (the first is the default),
@@ -184,10 +176,10 @@ function drawDash() {
 
 // ---- the top of 홈: a new conversation, the one going on ----
 let askBox = null, topDrawn = "";
-const MIC_PATH = "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3";
-const EDIT_PATH = "M12 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6M17 3l4 4-8 8H9v-4z"; // a square and a pen: 홈 편집
-const GEAR_PATH = "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z";
-const PHOTO_PATH = "M4 8h3l2-3h6l2 3h3v11H4zM12 9.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z";
+const MIC_PATH = "mic";
+const EDIT_PATH = "edit_square"; // a square and a pen: 홈 편집
+const GEAR_PATH = "settings";
+const PHOTO_PATH = "photo_camera";
 function makeAskBox() {
   const form = el("form", "ask"), area = el("textarea"), tools = el("div", "ask-tools");
   // photos, as in the conversation's text box: picked or taken, waiting above the words until sent
@@ -197,7 +189,7 @@ function makeAskBox() {
   const showPhotos = () => { shelf.replaceChildren(...photoThumbs(photos, showPhotos)); grow(); };
   pick.querySelector("input").addEventListener("change", async (e) => { await takePhotos(e.target, photos); showPhotos(); });
   area.rows = 1; area.placeholder = t("까치에게 새로 물어보기"); area.setAttribute("aria-label", t("새 대화로 물어보기")); area.enterKeyHint = "send";
-  const speak = el("button", "ask-mic", icon(MIC_PATH)), go = el("button", "ask-send", icon("M12 19V5M5 12l7-7 7 7"));
+  const speak = el("button", "ask-mic", icon(MIC_PATH)), go = el("button", "ask-send", icon("arrow_upward"));
   speak.type = "button"; speak.setAttribute("aria-label", t("말로 새 대화 시작"));
   go.type = "submit"; go.setAttribute("aria-label", t("새 대화로 보내기")); go.disabled = true;
   const grow = () => { area.style.height = "auto"; area.style.height = `${Math.min(area.scrollHeight, 168)}px`; go.disabled = !area.value.trim() && !photos.length; };
@@ -231,7 +223,7 @@ function makeAskBox() {
   form.append(shelf, area, tools);
   return form;
 }
-const chev = () => el("span", "chev", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
+const chev = () => el("span", "chev", icon("chevron_right"));
 function navRow(path, name, sub, go) {
   const b = el("button", "device item nav", '<span><span class="name"></span><span class="sub"></span></span>');
   b.type = "button";
@@ -251,13 +243,13 @@ function fillTop() {
   const rows = [];
   const now = c?.list.find((x) => x.id === c.current);
   if (now) rows.push(navRow(ICONS.chat, now.title, t("이어서 말하기 · {when}", { when: clock(now.t) }), () => showChat()));
-  if (c?.list.length) rows.push(navRow("M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2", t("지난 대화"), t("{n}개", { n: c.list.length }), () => showTab("chats")));
+  if (c?.list.length) rows.push(navRow("history", t("지난 대화"), t("{n}개", { n: c.list.length }), () => showTab("chats")));
   $("dash-resume").replaceChildren(...rows);
   $("dash-resume").hidden = !rows.length;
 }
 function drawDashTop() {
   const top = $("dash-body").querySelector(".main-top");
-  if (dashEditing) top.replaceChildren(iconButton("M12 5v14M5 12h14", "위젯 추가", openGallery), text("h1", "", "홈"), button("완료", () => editDash(false), "play primary"));
+  if (dashEditing) top.replaceChildren(iconButton("add", "위젯 추가", openGallery), text("h1", "", "홈"), button("완료", () => editDash(false), "play primary"));
   else top.replaceChildren(text("h1", "", "홈"), iconButton(EDIT_PATH, "홈 편집", () => editDash(true)), iconButton(GEAR_PATH, "설정", () => openPage("settings")));
 }
 function editDash(on) {
@@ -279,14 +271,14 @@ function tile(item, preview = false) {
   w.setAttribute("aria-label", name);
   w.append(el("div", "w-in"));
   if (preview) return w;
-  const remove = el("button", "w-remove", `<i>${icon("M6 12h12")}</i>`);
+  const remove = el("button", "w-remove", `<i>${icon("remove")}</i>`);
   remove.type = "button"; remove.setAttribute("aria-label", t("{name} 빼기", { name }));
   remove.addEventListener("click", () => removeItem(id));
   w.append(remove);
   const sizes = WIDGETS[type].sizes;
   if (sizes.length > 1) {
     const next = sizes[(sizes.indexOf(size) + 1) % sizes.length];
-    const resize = el("button", "w-size", `<i>${icon("M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7")}</i>`);
+    const resize = el("button", "w-size", `<i>${icon("open_in_full")}</i>`);
     resize.type = "button"; resize.setAttribute("aria-label", t("{name} 크기: {size}. 누르면 {next}", { name, size: t(SIZES[size]), next: t(SIZES[next]) }));
     resize.addEventListener("click", () => changeItem(id, (x) => ({ ...x, size: next })));
     w.append(resize);
@@ -370,9 +362,9 @@ function press(w) {
 // ---- held down: the widget lifts over 홈, blurred behind, with a menu as on an iPhone (its sizes, 위젯 편집,
 // 홈 편집, 위젯 제거); 위젯 편집 is a sheet with the widget as it will look, its size and how it lays out what it
 // shows (its options). Both are one <dialog>: the rest is out of reach and Esc closes it. ----
-const SIZE_PATH = { small: "M9 9h6v6H9z", wide: "M3 9h18v6H3z", large: "M6 6h12v12H6z" };
-const INFO_PATH = "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 11v5M12 8v.01";
-const REMOVE_PATH = "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM8 12h8";
+const SIZE_PATH = { small: "crop_square", wide: "rectangle", large: "crop_square" }; // small's square drawn smaller (index.html)
+const INFO_PATH = "info";
+const REMOVE_PATH = "do_not_disturb_on";
 let holder = null;
 function holdLayer(kind, label) {
   if (!holder) {
@@ -405,7 +397,7 @@ function openHold(w) {
     const row = el("div", "hold-sizes");
     row.setAttribute("role", "group"); row.setAttribute("aria-label", t("크기"));
     for (const s of sizes) {
-      const b = el("button", "", icon(SIZE_PATH[s]));
+      const b = el("button", `size-${s}`, icon(SIZE_PATH[s]));
       b.type = "button"; b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", String(s === item.size)); b.setAttribute("aria-label", t(SIZES[s]));
       b.addEventListener("click", () => { d.close(); if (s !== item.size) changeItem(item.id, (x) => ({ ...x, size: s })); });
       row.append(b);
@@ -574,9 +566,10 @@ const timeOf = (d) => d.toLocaleTimeString(locale(), { hour: "numeric", minute: 
 const dateOf = (d, o = { month: "long", day: "numeric", weekday: "long" }) => d.toLocaleDateString(locale(), o);
 const localDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
-function dayWord(d, short = false) { // short: in a widget, where a row is narrow
+function dayWord(d, short = false) { // short: in a widget, where a row is narrow (its month only when not this one)
   const today = new Date(), tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  return sameDay(d, today) ? t("오늘") : sameDay(d, tomorrow) ? t("내일") : dateOf(d, short ? { day: "numeric", weekday: "short" } : { month: "long", day: "numeric", weekday: "short" });
+  const thisMonth = d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
+  return sameDay(d, today) ? t("오늘") : sameDay(d, tomorrow) ? t("내일") : dateOf(d, short && thisMonth ? { day: "numeric", weekday: "short" } : { month: short ? "short" : "long", day: "numeric", weekday: "short" });
 }
 const noteButton = (n, sub) => {
   const b = el("button");
@@ -590,14 +583,7 @@ const openNotesTab = () => showTab("notes");
 
 // Weather codes (WMO, as Open-Meteo gives them) as words and a picture.
 const WX_PATH = {
-  sun: PIC.brightness,
-  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
-  partly: ICONS.weather,
-  cloud: "M7 19h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.5 3.75 3.75 0 0 0 7 19z",
-  rain: "M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.5 3.75 3.75 0 0 0 7 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3",
-  snow: "M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.5 3.75 3.75 0 0 0 7 15zM8 19v.01M12 18v.01M16 19v.01M10 21.5v.01M14 21.5v.01",
-  fog: "M4 9h16M4 13h16M6 17h12",
-  thunder: "M7 15h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.5 3.75 3.75 0 0 0 7 15zM12 15l-2 3.5h4L12 22",
+  sun: "clear_day", moon: "clear_night", partly: "partly_cloudy_day", cloud: "cloud", rain: "rainy", snow: "weather_snowy", fog: "foggy", thunder: "thunderstorm",
 };
 function wx(code, day = true) {
   const [words, kind] = code === 0 ? ["맑음", day ? "sun" : "moon"] : code === 1 ? ["대체로 맑음", day ? "partly" : "moon"] : code === 2 ? ["구름 조금", day ? "partly" : "moon"]
@@ -682,7 +668,7 @@ registerWidget({
 });
 
 registerWidget({
-  id: "calendar", name: "일정", note: "오늘과 다음 일정. Google 캘린더나 iCal 주소로 연결해요", icon: ICONS.calendar, sizes: ["small", "wide", "large"], needs: ["calendar"],
+  id: "calendar", name: "일정", note: "가장 가까운 다음 일정들. 누르면 달력과 일정 추가. Google 캘린더나 iCal 주소로 연결해요", icon: ICONS.calendar, sizes: ["small", "wide", "large"], needs: ["calendar"],
   options: { view: { name: "보기", choices: { list: "목록", next: "다음 일정" }, sizes: ["wide", "large"] } },
   settings: () => calendarSettings(),
   render(size, item) {
@@ -712,9 +698,10 @@ registerWidget({
         row.append(dateBlock, side);
         return { key, open, body: [row] };
       }
-      return { key, open, body: [dateBlock, main, ...(later.length ? [wList(later.slice(0, 4).map(eventRow))] : [wFill()])] };
+      return { key, open, body: [dateBlock, main, ...(later.length ? [wList(later.map(eventRow))] : [wFill()])] };
     }
-    const list = wList(events.slice(0, rowsFit(size)).map(eventRow));
+    // the soonest ones, however far off, as many as it has room for (wList shows whole rows only)
+    const list = wList(events.map(eventRow));
     if (!events.length) list.append(wText("w-sub", "다가오는 일정이 없어요"));
     if (size === "wide") {
       const row = el("div", "w-row");
@@ -957,7 +944,7 @@ function weatherSettings() {
   const rows = [];
   if (saved?.place) rows.push(pick(saved.place.name, t("고른 위치"), true, () => {}));
   rows.push(pick(t("시간대 도시"), !saved?.place && dash.weather ? dash.weather.place.name : t("서버 시간대의 도시"), !saved?.place, () => setPlace(null)));
-  const here = el("button", "pick", `${icon("M12 2v3M12 19v3M2 12h3M19 12h3M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2z")}<span><span class="name"></span><span class="sub"></span></span>`);
+  const here = el("button", "pick", `${icon("my_location")}<span><span class="name"></span><span class="sub"></span></span>`);
   here.type = "button";
   here.querySelector(".name").textContent = t("이 기기의 위치로");
   here.querySelector(".sub").textContent = t("위치 권한을 물어요");
@@ -1021,14 +1008,14 @@ function calendarSettings() {
           setCalendar({ googleCalendars: all.filter((x) => on.has(x.id)).map((x) => x.id) });
         }));
         return r;
-      })), text("p", "note", "오늘과 다음 일주일의 일정을 10분마다 읽어요. 처음에는 Google 캘린더에서 보이게 해 둔 캘린더들이에요."));
+      })), text("p", "note", "다가오는 일정을 10분마다 읽어요. 처음에는 Google 캘린더에서 보이게 해 둔 캘린더들이에요. 달력에서 더한 일정은 기본 캘린더에 들어가요."));
       return parts;
     }
   }
   if (saved?.calendarUrl) {
     const on = row(t("캘린더 연결됨"), host, { label: "연결 해제", click: () => setCalendar({ calendarUrl: "" }, "연결을 끊었어요") });
     on.classList.add("cap"); on.prepend(el("span", "pic", icon(ICONS.calendar)));
-    parts.push(groupOf([on]), text("p", "note", "오늘과 다음 일주일의 일정을 10분마다 읽어요. 다른 캘린더로 바꾸려면 연결을 해제하고 새 주소를 넣으세요."));
+    parts.push(groupOf([on]), text("p", "note", "다가오는 일정을 10분마다 읽어요. 다른 캘린더로 바꾸려면 연결을 해제하고 새 주소를 넣으세요."));
     return parts;
   }
   const input = el("input");
@@ -1070,31 +1057,119 @@ async function setPlace(place) {
   if (page() === "settings") renderWidgetSettings();
 }
 
-// ---- the calendar page: the next days' events (the address is set in 설정 › 위젯) ----
-function openCalendar() { openPage("calendar", null, "home"); renderCalendarPage(); }
+// ---- the calendar page: a month, the days with events marked and today ringed; the day chosen (today at
+// first) and its events under it; ‹ › for the month before and after, 오늘 back. + adds an event, to Google
+// Calendar's main calendar, when Google is signed in (설정 › 계정). It reads what 홈 reads (설정 › 위젯). ----
+const cal = { y: 0, m: 0, day: "", months: new Map() }; // months: "y-m" → its events (null: not read)
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function openCalendar() {
+  const now = new Date();
+  Object.assign(cal, { y: now.getFullYear(), m: now.getMonth() + 1, day: isoDay(now) });
+  cal.months.clear();
+  openPage("calendar", null, "home"); renderCalendarPage(); loadMonth();
+}
+async function loadMonth() {
+  const { y, m } = cal;
+  const r = await fetch(`/api/calendar/month?y=${y}&m=${m}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  cal.months.set(`${y}-${m}`, r);
+  if (page() === "calendar" && cal.y === y && cal.m === m) renderCalendarPage();
+}
+// step months on; the day chosen is today in this month, else the 1st
+function goMonth(step) {
+  const d = new Date(cal.y, cal.m - 1 + step, 1), now = new Date();
+  cal.y = d.getFullYear(); cal.m = d.getMonth() + 1;
+  cal.day = isoDay(cal.y === now.getFullYear() && cal.m === now.getMonth() + 1 ? now : d);
+  renderCalendarPage();
+  if (!cal.months.has(`${cal.y}-${cal.m}`)) loadMonth();
+}
+// The days an event is on: an all-day one up to the day before its end, a timed one up to its end.
+function daysOf(e) {
+  const s = e.allDay ? localDay(e.start) : new Date(e.start);
+  const last = e.allDay ? new Date(localDay(e.end) - 1) : new Date(Math.max(Date.parse(e.end || e.start) - 1, Date.parse(e.start)));
+  const out = [];
+  for (let d = new Date(s.getFullYear(), s.getMonth(), s.getDate()); d <= last && out.length < 62; d.setDate(d.getDate() + 1)) out.push(isoDay(d));
+  return out.length ? out : [isoDay(s)];
+}
 function renderCalendarPage() {
-  const c = dash.calendar, parts = [backButton(), text("h1", "", "일정")];
-  if (c === undefined) parts.push(el("div", "loading", "불러오는 중…"));
-  else if (!c) parts.push(text("p", "lede", "일정을 불러오지 못했어요. 설정에서 연결을 확인해 주세요."));
-  else if (c.connected) {
-    if (!c.events.length) parts.push(text("p", "lede", "다가오는 일정이 없어요."));
-    const byDay = new Map();
-    for (const e of c.events) {
-      const d = e.allDay ? localDay(e.start) : new Date(e.start), k = d.toDateString();
-      byDay.set(k, [...(byDay.get(k) ?? [d]), e]);
-    }
-    for (const [, [d, ...events]] of byDay) {
-      parts.push(text("h2", "", dayWord(d) === dateOf(d, { month: "long", day: "numeric", weekday: "short" }) ? dateOf(d) : `${dayWord(d)} · ${dateOf(d, { month: "long", day: "numeric" })}`));
-      parts.push(groupOf(events.map((e) => {
-        const r = row(e.title, e.location ?? "");
-        r.classList.add("event");
-        r.prepend(text("span", "event-time", eventWhen(e, false)));
-        return r;
-      })));
-    }
-  } else parts.push(text("p", "lede", "Google 캘린더나 iCal 주소를 연결하면 오늘과 다음 일주일의 일정이 홈에 보여요."));
-  if (!c?.connected && c !== undefined) parts.push(actions(button("설정에서 연결", () => openWidgetSettings(Object.assign(openCalendar, { word: "일정" })), "play primary")));
+  const data = cal.months.get(`${cal.y}-${cal.m}`), now = new Date(), today = isoDay(now);
+  const top = el("div", "main-top");
+  top.append(text("h1", "", "일정"));
+  if (data?.canAdd) top.append(iconButton("add", "일정 추가", openAddEvent));
+  const parts = [backButton(), top];
+  if (data && !data.connected) {
+    parts.push(text("p", "lede", "Google 캘린더나 iCal 주소를 연결하면 다가오는 일정이 홈에 보여요."),
+      actions(button("설정에서 연결", () => openWidgetSettings(Object.assign(openCalendar, { word: "일정" })), "play primary")));
+    $("devices-body").replaceChildren(...parts);
+    return;
+  }
+  // the month: its name, ‹ ›, and 오늘 when another month or day is chosen
+  const head = el("div", "cal-head"), first = new Date(cal.y, cal.m - 1, 1);
+  head.append(text("h2", "", dateOf(first, { year: "numeric", month: "long" })));
+  if (cal.day !== today) head.append(button("오늘", () => goMonth((now.getFullYear() - cal.y) * 12 + now.getMonth() + 1 - cal.m)));
+  head.append(iconButton("chevron_left", "지난달", () => goMonth(-1)), iconButton("chevron_right", "다음달", () => goMonth(1)));
+  const byDay = new Map();
+  for (const e of data?.events ?? []) for (const k of daysOf(e)) byDay.set(k, [...(byDay.get(k) ?? []), e]);
+  const grid = el("div", "cal-grid");
+  for (let i = 0; i < 7; i++) grid.append(text("span", "cal-wd", new Date(2023, 0, 1 + i).toLocaleDateString(locale(), { weekday: "narrow" }))); // 2023-01-01: a Sunday
+  for (let i = 0; i < first.getDay(); i++) grid.append(el("span"));
+  for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
+    const k = isoDay(d), n = byDay.get(k)?.length ?? 0, b = el("button", `cal-day${k === today ? " today" : ""}`);
+    b.type = "button"; b.setAttribute("aria-pressed", String(k === cal.day));
+    b.setAttribute("aria-label", `${dateOf(d, { month: "long", day: "numeric", weekday: "long" })}${n ? t(", 일정 {n}개", { n }) : ""}`);
+    b.append(text("span", "", String(d.getDate())), el("i", "cal-dots", "<b></b>".repeat(Math.min(n, 3))));
+    b.addEventListener("click", () => { cal.day = k; renderCalendarPage(); });
+    grid.append(b);
+  }
+  parts.push(head, grid);
+  // the day chosen
+  const day = localDay(cal.day), events = byDay.get(cal.day) ?? [];
+  parts.push(text("h2", "", dayWord(day) === dateOf(day, { month: "long", day: "numeric", weekday: "short" }) ? dateOf(day) : `${dayWord(day)} · ${dateOf(day, { month: "long", day: "numeric" })}`));
+  if (data === undefined) parts.push(el("div", "loading", "불러오는 중…"));
+  else if (!data) parts.push(text("p", "lede", "일정을 불러오지 못했어요. 설정에서 연결을 확인해 주세요."));
+  else if (!events.length) parts.push(text("p", "note", "이 날은 일정이 없어요."));
+  else parts.push(groupOf(events.map((e) => {
+    const r = row(e.title, e.location ?? "");
+    r.classList.add("event");
+    r.prepend(text("span", "event-time", e.allDay || isoDay(new Date(e.start)) === cal.day ? eventWhen(e, false) : t("이어서")));
+    return r;
+  })));
   $("devices-body").replaceChildren(...parts);
+}
+
+// 일정 추가: a sheet over the calendar, the day chosen filled in, at the next whole hour for an hour.
+function openAddEvent() {
+  const d = holdLayer("editing", t("일정 추가")), sheet = el("div", "w-edit"), form = el("div", "form");
+  const hh = (h) => `${String(h).padStart(2, "0")}:00`, h = Math.min(new Date().getHours() + 1, 22);
+  const title = inputOf("text", t("예: 치과 예약")), date = inputOf("date", "", cal.day), start = inputOf("time", "", hh(h)), end = inputOf("time", "", hh(h + 1)), place = inputOf("text", t("없으면 비워 두세요"));
+  title.maxLength = 500; title.autofocus = true; title.spellcheck = true;
+  const times = el("div", "cal-times"), err = el("p", "err");
+  times.append(field(t("시작"), start), field(t("끝"), end));
+  let allDay = false;
+  const whole = row(t("하루 종일"), "");
+  whole.append(switchFor(false, t("하루 종일"), (v) => { allDay = v; times.hidden = v; }));
+  // an hour on when the start moves, as a calendar app does
+  start.addEventListener("change", () => { const [a, b] = start.value.split(":").map(Number); if (!Number.isNaN(a)) end.value = `${String(Math.min(a + 1, 23)).padStart(2, "0")}:${String(b).padStart(2, "0")}`; });
+  form.append(field(t("제목"), title), field(t("날짜"), date), times, field(t("장소"), place), err);
+  const add = button("추가", async () => {
+    err.textContent = "";
+    if (!title.value.trim()) { err.textContent = t("제목을 적어 주세요"); title.focus(); return; }
+    add.disabled = true;
+    const r = await post("/api/calendar/event", { title: title.value, date: date.value, allDay, start: start.value, end: end.value, location: place.value });
+    add.disabled = false;
+    if (!r.ok) { err.textContent = t(r.error ?? "추가하지 못했어요"); return; }
+    d.close();
+    toast("일정을 추가했어요");
+    const [y, m] = date.value.split("-").map(Number);
+    cal.months.delete(`${y}-${m}`);
+    if (y === cal.y && m === cal.m) { cal.day = date.value; loadMonth(); } else goMonth((y - cal.y) * 12 + m - cal.m);
+    cal.day = date.value; renderCalendarPage();
+    loadDash(true); // 홈's soonest events, Kkachi's own cache dropped
+  }, "play primary");
+  sheet.append(text("h1", "", "일정 추가"), groupOf([form]), groupOf([whole]), text("p", "note", "Google 캘린더의 기본 캘린더에 들어가요."),
+    actions(button("취소", () => d.close()), add));
+  title.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); add.click(); } });
+  d.replaceChildren(sheet);
+  d.showModal();
 }
 
 // Drawn once every script has run: widgets/*.js register theirs after this file.

@@ -4,7 +4,7 @@
 
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SHEET_EASE = "cubic-bezier(.32, .72, 0, 1)"; // as an iOS sheet: quick, then settling
-const MOON_PATH = "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z";
+const MOON_PATH = "dark_mode";
 
 // ---- 테마 고르기: the themes one after another, full screen, as an iPhone's wallpapers are chosen. Each page is
 // 홈 in its theme, with this device's widgets, and the pages are windows onto a screen fixed behind them
@@ -22,7 +22,7 @@ const WHOLE = "inset(0px 0px 0px 0px round 0px)";
 function lookScreen() {
   const screen = el("div", "look-screen"), inner = el("div", "look-in"), fit = el("div", "dash-fit"), grid = el("div", "dash-grid");
   screen.inert = true;
-  const ask = el("div", "ask look-ask", `<div class="look-ph"></div><div class="ask-tools"><span class="ask-photo">${icon(PHOTO_PATH)}</span><span class="ask-mic">${icon(MIC_PATH)}</span><span class="ask-send">${icon("M12 19V5M5 12l7-7 7 7")}</span></div>`);
+  const ask = el("div", "ask look-ask", `<div class="look-ph"></div><div class="ask-tools"><span class="ask-photo">${icon(PHOTO_PATH)}</span><span class="ask-mic">${icon(MIC_PATH)}</span><span class="ask-send">${icon("arrow_upward")}</span></div>`);
   ask.querySelector(".look-ph").textContent = t("까치에게 새로 물어보기");
   for (const item of dashLayout()) grid.append(tile(item, true));
   fit.append(grid);
@@ -92,7 +92,7 @@ function openLooks(from) {
   bottom.append(mode, dots);
   // beside, on a computer: the one before and after
   const side = (cls, path, label, step) => { const b = el("button", `looker-side ${cls}`, icon(path)); b.type = "button"; b.setAttribute("aria-label", t(label)); b.addEventListener("click", () => go(index + step)); return b; };
-  const prev = side("prev", "M15 6l-6 6 6 6", "이전 테마", -1), next = side("next", "M9 6l6 6-6 6", "다음 테마", 1);
+  const prev = side("prev", "chevron_left", "이전 테마", -1), next = side("next", "chevron_right", "다음 테마", 1);
   d.append(pages, top, bottom, prev, next, live);
   d.autofocus = true; // the focus on the whole (its keys work), not a ring on a button the moment it opens
   document.body.append(d);

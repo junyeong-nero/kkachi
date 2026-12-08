@@ -33,7 +33,7 @@
 | `librarian.ts` | 사서. 노트를 정리하고 목록을 다시 쓴다 |
 | `settings.ts` | 설정 화면에서 바꾼 값(`data/settings.json`): 목소리와 말 빠르기, 모델, 생각 깊이, 기기 대화 |
 | `config.ts`, `check.ts` | 환경 변수 설정과 시작할 때의 점검. git 이나 Pi 가 없으면 서버를 멈추고, 음성 쪽이 빠지면 그 기능만 끈다 |
-| `web/` | 까치 홈. `tokens.css` 는 디자인 토큰(색은 `light-dark()`, 테마마다 세 색에서 섞는 색, 리퀴드 글래스), `home.js` 는 첫 화면인 홈(위젯 틀 `registerWidget` 과 기본 위젯, 격자와 편집, 위젯 추가, 날씨와 일정 화면), `widgets/` 는 파일 하나씩인 위젯(핀 노트; 만드는 법은 [widgets.md](widgets.md)), `notes.js` 는 노트의 주제와 그래프(주제·태그 화면, 노트 화면의 이 노트로 대화와 연결된 노트), `looks.js` 는 외형의 테마 고르기(테마를 전체 화면으로 넘겨 보기)와 Chromium의 글래스 굴절, `app.js` 는 나머지. 화면 동작은 [design.md](design.md), 색과 글꼴은 [DESIGN.md](../DESIGN.md) |
+| `web/` | 까치 홈. `tokens.css` 는 디자인 토큰(색은 `light-dark()`, 테마마다 세 색에서 섞는 색, 리퀴드 글래스), `symbols.js` 는 쓰는 아이콘(Google Material Symbols Rounded)의 path, `home.js` 는 첫 화면인 홈(위젯 틀 `registerWidget` 과 기본 위젯, 격자와 편집, 위젯 추가, 날씨와 일정 화면), `widgets/` 는 파일 하나씩인 위젯(핀 노트; 만드는 법은 [widgets.md](widgets.md)), `notes.js` 는 노트의 주제와 그래프(주제·태그 화면, 노트 화면의 이 노트로 대화와 연결된 노트), `looks.js` 는 외형의 테마 고르기(테마를 전체 화면으로 넘겨 보기)와 Chromium의 글래스 굴절, `app.js` 는 나머지. 화면 동작은 [design.md](design.md), 색과 글꼴은 [DESIGN.md](../DESIGN.md) |
 
 ## kkachi-devices (`services/devices/`)
 

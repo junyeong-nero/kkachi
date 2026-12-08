@@ -1,8 +1,9 @@
 // 홈's calendar from Google Calendar, through the Google sign-in Kkachi already has (설정 › 계정 › Google,
-// the google-calendar MCP server Pi signed in to), so no secret iCal address has to be pasted. Read only.
+// the google-calendar MCP server Pi signed in to), so no secret iCal address has to be pasted. It reads, and
+// adds an event to the main calendar from the calendar page.
 //
-// It reads the Calendar REST API rather than the MCP server's tools: the token and its scopes
-// (calendar.calendarlist.readonly, calendar.events.readonly) are good for both, and the REST answers are
+// It uses the Calendar REST API rather than the MCP server's tools: the token and its scopes
+// (calendar.calendarlist.readonly, calendar.events.readonly, calendar.events to add) are good for both, and the REST answers are
 // documented JSON with repeating events already expanded (singleEvents) and all-day events as dates, where
 // the MCP server (a preview) answers in text written for a model, behind a session to set up first.
 //
@@ -58,11 +59,14 @@ async function accessToken(s: GoogleSignIn, now: number, stale?: string): Promis
   return minting;
 }
 
-/** A Calendar API answer, or null for a calendar that is gone. */
-async function get(path: string, s: GoogleSignIn, now: number): Promise<any> {
+/** A Calendar API answer, or null for a calendar that is gone. body: sent as JSON with POST. */
+async function get(path: string, s: GoogleSignIn, now: number, body?: object): Promise<any> {
   let token = await accessToken(s, now);
   for (let again = true; ; again = false) {
-    const r = await fetch(API + path, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
+    const r = await fetch(API + path, {
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, signal: AbortSignal.timeout(10_000),
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    });
     if (r.status === 401 && again) { token = await accessToken(s, now, token); continue; } // expired early or revoked: once more with a new one
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`google calendar ${r.status}`);
@@ -78,10 +82,11 @@ export async function googleCalendars(s: GoogleSignIn, now = Date.now()): Promis
 }
 
 /** The events overlapping [from, to) in the calendars chosen (none chosen: the ones shown in Google
- * Calendar), as src/calendar.ts gives them, not yet in order. */
-export async function googleEvents(s: GoogleSignIn, ids: string[], from: number, to: number, now = Date.now()): Promise<CalEvent[]> {
+ * Calendar), as src/calendar.ts gives them, not yet in order. limit: at most so many from each calendar (the
+ * soonest). */
+export async function googleEvents(s: GoogleSignIn, ids: string[], from: number, to: number, now = Date.now(), limit = 250): Promise<CalEvent[]> {
   const chosen = ids.length ? ids : (await googleCalendars(s, now)).filter((c) => c.shown).map((c) => c.id);
-  const q = new URLSearchParams({ timeMin: new Date(from).toISOString(), timeMax: new Date(to).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+  const q = new URLSearchParams({ timeMin: new Date(from).toISOString(), timeMax: new Date(to).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(limit) });
   const lists = await Promise.all(chosen.map((id) => get(`/calendars/${encodeURIComponent(id)}/events?${q}`, s, now)));
   const seen = new Set<string>(), out: CalEvent[] = [];
   for (const e of lists.flatMap((l) => l?.items ?? [])) {
@@ -100,4 +105,9 @@ export async function googleEvents(s: GoogleSignIn, ids: string[], from: number,
     });
   }
   return out;
+}
+
+/** An event added to the main calendar, as the Calendar API takes it (summary, start, end, location). */
+export async function googleAddEvent(s: GoogleSignIn, event: object, now = Date.now()) {
+  return get("/calendars/primary/events", s, now, event);
 }

@@ -395,7 +395,7 @@ function showHello(animate = false) {
 
 // The titles of the notes, as last listed (paths name them until then).
 const noteTitles = new Map();
-const NOTE_PATH = "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6";
+const NOTE_PATH = "description";
 const noteName = (p) => noteTitles.get(p) ?? p.replace(/\/index\.md$|\.md$/, "").split("/").pop();
 function noteRefs(paths) {
   const box = el("div", "note-refs");
@@ -918,27 +918,23 @@ const clock = (t) => {
 };
 
 const text = (tag, cls, s) => { const n = el(tag, cls); n.textContent = s; return n; }; // names come from devices: never as HTML
-const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+// A Material Symbol by its name (symbols.js); cls: the tab bar's outline and filled pair
+const icon = (name, cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="${SYMBOLS[name]}"/></svg>`;
+// index.html's own icons are named there (<svg data-icon>) and drawn here, before anything copies them
+for (const s of document.querySelectorAll("svg[data-icon]")) s.outerHTML = icon(s.dataset.icon, s.getAttribute("class") ?? "");
 // What a device has, by the service's names, as the app says them.
 const CAN = { speak: "스피커", lamp: "조명", talk: "음성", photo: "카메라", "sound level": "소리 크기", "motion sensors": "움직임 센서", location: "위치" };
 // The round picture of a thing: what kind of device it is (a phone, a tablet), or what one of its parts is.
 const PIC = {
-  phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
-  tablet: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
-  talk: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
-  lamp: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
-  speak: "M4 10v4h4l5 4V6L8 10H4zM16.5 8.5a5 5 0 0 1 0 7",
-  photo: "M4 8h3l2-3h6l2 3h3v11H4zM12 9.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z",
-  "sound level": "M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2",
-  "motion sensors": "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z",
-  location: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z",
-  pose: "M4 19h16M6 15l12-6", // how it lies: a tilted line over the ground
-  brightness: "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4", // a sun
-  motion: "M3 12h4l3-7 4 14 3-7h4", // when it last moved
+  phone: "smartphone", tablet: "tablet_android", talk: "mic", lamp: "lightbulb", speak: "volume_up", photo: "photo_camera",
+  "sound level": "graphic_eq", "motion sensors": "explore", location: "location_on",
+  pose: "screen_rotation", // how it lies
+  brightness: "light_mode",
+  motion: "motion_sensor_active", // when it last moved
 };
 const picture = (pic) => el("span", "pic", icon(PIC[pic] ?? PIC.phone));
 function backButton() {
-  const b = el("button", "back", icon("M15 6l-6 6 6 6"));
+  const b = el("button", "back", icon("chevron_left"));
   b.type = "button"; b.append(text("span", "back-to", backWord()));
   b.addEventListener("click", closePage);
   return b;
@@ -957,7 +953,7 @@ function showCat(cat) {
 for (const b of document.querySelectorAll("#settings .cat-row")) b.addEventListener("click", () => showCat(b.dataset.cat));
 for (const b of document.querySelectorAll("#settings .cat-back")) b.addEventListener("click", () => showCat(b.dataset.back ?? ""));
 $("voice-row").addEventListener("click", () => showCat("voice-pick"));
-const iconButton = (path, label, click) => { const b = el("button", "icon-btn", icon(path)); b.type = "button"; b.setAttribute("aria-label", label); b.addEventListener("click", click); return b; };
+const iconButton = (name, label, click) => { const b = el("button", "icon-btn", icon(name)); b.type = "button"; b.setAttribute("aria-label", label); b.addEventListener("click", click); return b; };
 const switchFor = (on, label, flip) => {
   const sw = el("button", "switch", "<i></i>");
   sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", label);
@@ -993,7 +989,7 @@ function renderHome() {
 $("home").addEventListener("click", () => showTab("devices"));
 const stateOf = (d) => (!d.allowed ? "허용을 기다려요" : !d.online ? "꺼져 있어요" : !d.armed ? "켜져 있어요. 화면을 한 번 눌러야 소리를 써요" : "켜져 있어요");
 const shortState = (d) => (!d.allowed ? "허용을 기다려요" : !d.online ? "꺼져 있어요" : !d.armed ? "화면을 한 번 눌러야 해요" : "켜져 있어요");
-const CHEV = '<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>';
+const CHEV = `<span class="chev" aria-hidden="true">${icon("chevron_right")}</span>`;
 let listDrawn = "";
 function renderDeviceList() {
   const key = JSON.stringify([devices, listed]);
@@ -1103,7 +1099,7 @@ function renderDevice(d) {
   const parts = [backButton(), text("h1", "", d.name), text("p", "lede", d.online ? `${t(stateOf(d))}${LANG === "en" ? "" : "."}` : "꺼져 있어요. 그 기기에서 기기 페이지를 열어 두면 다시 켜져요.")];
   if (d.online) {
     const head = el("div", "title-row sub-head");
-    head.append(text("h2", "", "지금 이 방"), iconButton("M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7", "다시 읽기", () => readRoom(d.id, ["sensors", "sound", "brightness", ...(r.photo ? ["photo"] : [])])));
+    head.append(text("h2", "", "지금 이 방"), iconButton("refresh", "다시 읽기", () => readRoom(d.id, ["sensors", "sound", "brightness", ...(r.photo ? ["photo"] : [])])));
     const room = el("div", "group");
     room.append(...roomRows(r, d.name));
     const shot = row("사진", r.photo === null ? "찍는 중…" : r.photo?.error ? why(r.photo.error) : r.photo ? "방금 찍었어요" : "뒤쪽 카메라로 한 장 찍어요. 저장하지 않아요", r.photo === null ? null : { label: r.photo ? "다시 찍기" : "찍기", click: () => readRoom(d.id, ["photo"]) });
@@ -1286,7 +1282,7 @@ function renderMcp() {
     if (!s.enabled) r.classList.add("off");
     r.append(actions(
       ...(s.enabled && s.state === "needs-auth" ? [button("로그인", () => mcpSignIn(s, "tools"))] : []),
-      iconButton("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", t("{name} 삭제", { name: t(s.title) }), () => removeTool(s)),
+      iconButton("delete", t("{name} 삭제", { name: t(s.title) }), () => removeTool(s)),
       switchFor(s.enabled, t("{name} 쓰기", { name: t(s.title) }), (on) => changeTool("enable", { name: s.name, on }))));
     return r;
   }) : [el("div", "loading", "아직 없어요")]));

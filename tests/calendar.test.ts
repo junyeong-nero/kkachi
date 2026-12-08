@@ -4,7 +4,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { calendarEvents, eventsIn, icsUrl, todayStart, upcoming } from "../src/calendar";
+import { addEvent, calendarEvents, eventsIn, icsUrl, monthEvents, todayStart, upcoming } from "../src/calendar";
 import { googleCalendars, googleSignIn } from "../src/google-calendar";
 
 const TZ = "Asia/Seoul";
@@ -105,6 +105,7 @@ function google(good: string[]) {
     if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "minted", expires_in: 3599, token_type: "Bearer" });
     if (url.endsWith(".ics")) return new Response(cal("DTSTART:20261207T050000Z\nDTEND:20261207T060000Z\nSUMMARY:iCal 점심"));
     if (!good.includes(auth?.replace("Bearer ", "") ?? "")) return new Response("", { status: 401 });
+    if (init?.method === "POST" && url.endsWith("/calendars/primary/events")) return Response.json({ id: "new" });
     if (url.includes("/users/me/calendarList")) return Response.json({ items: LIST });
     const id = decodeURIComponent(url.match(/\/calendars\/([^/]+)\/events\?/)?.[1] ?? "");
     return EVENTS[id] ? Response.json({ items: EVENTS[id] }) : new Response("", { status: 404 });
@@ -149,7 +150,8 @@ test("Google Calendar: the calendars shown in Google Calendar, with Pi's token, 
   expect(g.calls.every((c) => c.auth === "Bearer pi-token")).toBe(true);
   expect(g.calls.some((c) => c.url.includes("oauth2") || c.url.includes("holidays") || c.url.endsWith(".ics"))).toBe(false);
   const q = new URL(g.calls.find((c) => c.url.includes("/events?"))!.url).searchParams;
-  expect([q.get("timeMin"), q.get("timeMax"), q.get("singleEvents")]).toEqual(["2026-12-06T15:00:00.000Z", "2026-12-14T16:00:00.000Z", "true"]);
+  // the soonest 20 from today, looked for up to a year on
+  expect([q.get("timeMin"), q.get("timeMax"), q.get("singleEvents"), q.get("maxResults")]).toEqual(["2026-12-06T15:00:00.000Z", "2027-12-07T15:00:00.000Z", "true", "20"]);
   // read again after 10 minutes, or after a minute when wanted fresh, as an iCal address is
   await withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0 + 90_000));
   expect(g.calls.length).toBe(3);
@@ -218,4 +220,52 @@ test("the iCal address when it is the one chosen, though Google is signed in", a
   const got = await withFetch(g.fake, () => calendarEvents({ source: "ical", url: "https://example.com/chosen.ics", googleCalendars: [] }, dir, TZ, t0));
   expect(got.source).toBe("ical");
   expect(g.calls.map((c) => c.url)).toEqual(["https://example.com/chosen.ics"]);
+});
+
+// ---- 홈's soonest events however far off, the calendar page's month, and 일정 추가
+test("홈 gets the soonest 20 events from today, however far off: none this week is no blank widget", async () => {
+  const t0 = Date.parse("2026-12-07T03:00:00Z");
+  const ics = cal("UID:far\nDTSTART;TZID=Asia/Seoul:20270301T090000\nRRULE:FREQ=DAILY;COUNT=40\nSUMMARY:아침 운동", "UID:soon\nDTSTART;VALUE=DATE:20270115\nSUMMARY:연차");
+  const got = await withFetch((async () => new Response(ics)) as unknown as typeof fetch, () => upcoming("https://example.com/far.ics", TZ, t0));
+  expect(got.length).toBe(20);
+  expect(got.slice(0, 2).map((e) => `${e.start} ${e.title}`)).toEqual(["2027-01-15 연차", "2027-03-01T00:00:00.000Z 아침 운동"]);
+});
+
+test("the calendar page reads a month: Google's, with 일정 추가 when signed in; iCal's; or nothing", async () => {
+  const t0 = Date.parse("2026-12-07T03:00:00Z"), dir = signedIn("pi-token", "r5", t0 + 30 * 60_000);
+  const g = google(["pi-token"]);
+  const dec = await withFetch(g.fake, () => monthEvents(shown, dir, TZ, 2026, 12, t0));
+  expect([dec.connected, dec.source, dec.canAdd, dec.events.map((e) => e.title)]).toEqual([true, "google", true, ["(제목 없음)", "구미 대게집 회식", "출장"]]);
+  const q = new URL(g.calls.find((c) => c.url.includes("/events?"))!.url).searchParams;
+  expect([q.get("timeMin"), q.get("timeMax")]).toEqual(["2026-11-30T15:00:00.000Z", "2026-12-31T15:00:00.000Z"]); // midnight on the 1sts in Seoul
+  // December into January: the month after the 12th is the next year's first
+  await withFetch(g.fake, () => monthEvents(shown, dir, TZ, 2027, 12, t0));
+  expect(new URL(g.calls.at(-1)!.url).searchParams.get("timeMax")).toBe("2027-12-31T15:00:00.000Z");
+  const ical = await withFetch(g.fake, () => monthEvents({ source: "ical", url: "https://example.com/month.ics", googleCalendars: [] }, dir, TZ, 2026, 12, t0));
+  expect([ical.source, ical.canAdd, ical.events.map((e) => e.title)]).toEqual(["ical", true, ["iCal 점심"]]);
+  const none = await monthEvents({ source: "google", url: "", googleCalendars: [] }, agentDir(null), TZ, 2026, 12, t0);
+  expect([none.connected, none.canAdd]).toEqual([false, false]);
+});
+
+test("일정 추가: into the main Google calendar, timed in Kkachi's zone or all day; 홈 reads its events anew after", async () => {
+  const t0 = Date.now(), dir = signedIn("pi-token", "r6", t0 + 30 * 60_000);
+  const g = google(["pi-token"]);
+  await withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0)); // 홈's, cached
+  await withFetch(g.fake, () => addEvent(dir, TZ, { title: " 치과 ", date: "2026-12-17", allDay: false, start: "15:00", end: "16:00", location: "연세치과" }));
+  await withFetch(g.fake, () => addEvent(dir, TZ, { title: "제주 여행", date: "2026-12-24", endDate: "2026-12-26", allDay: true }));
+  const added = g.calls.filter((c) => c.url.endsWith("/calendars/primary/events")).map((c) => JSON.parse(c.body!));
+  expect(added).toEqual([
+    { summary: "치과", location: "연세치과", start: { dateTime: "2026-12-17T15:00:00", timeZone: TZ }, end: { dateTime: "2026-12-17T16:00:00", timeZone: TZ } },
+    { summary: "제주 여행", start: { date: "2026-12-24" }, end: { date: "2026-12-27" } }, // all day: the day after the last, as Google wants
+  ]);
+  const before = g.calls.length;
+  await withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0 + 1000)); // within 10 minutes, but something was added
+  expect(g.calls.length).toBeGreaterThan(before);
+  // what it will not add
+  const no = (e: object, d = dir) => withFetch(g.fake, () => addEvent(d, TZ, { title: "x", date: "2026-12-17", allDay: false, start: "15:00", end: "16:00", ...e })).then(() => "added", (err) => err.message);
+  expect(await no({ title: "  " })).toBe("제목을 적어 주세요");
+  expect(await no({ date: "17-12-2026" })).toBe("날짜가 올바르지 않아요");
+  expect(await no({ start: "16:00", end: "15:00" })).toBe("끝나는 시간이 시작보다 늦어야 해요");
+  expect(await no({ allDay: true, endDate: "2026-12-16" })).toBe("끝나는 날이 시작보다 빨라요");
+  expect(await no({}, agentDir(null))).toBe("Google 캘린더에 로그인해야 일정을 더할 수 있어요");
 });

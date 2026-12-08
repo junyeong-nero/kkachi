@@ -20,7 +20,7 @@ import { routeFor, startServices } from "./services";
 import { ensureSpeechServers } from "./speech-servers";
 import { callTool, connections } from "./mcp-bridge";
 import { listNotes, memoNote, noteGraph, notePaths, readNote, searchNotes } from "./notes";
-import { calendarEvents } from "./calendar";
+import { addEvent, calendarEvents, monthEvents } from "./calendar";
 import { googleCalendars, googleSignIn } from "./google-calendar";
 import { forecast, places } from "./weather";
 
@@ -103,7 +103,7 @@ Bun.serve({
         if (pathname === "/manifest.webmanifest") return new Response(Bun.file(join(web, "manifest.webmanifest")), { headers: { ...noCache, "Content-Type": "application/manifest+json" } });
         if (pathname === "/i18n.js") return new Response(Bun.file(join(web, "i18n.js")), { headers: { ...noCache, "Content-Type": "text/javascript" } });
         if (pathname === "/api/lang") return Response.json({ lang: settings().lang, look: settings().look }); // the device page's language and theme
-        if (pathname === "/app.js" || pathname === "/home.js" || pathname === "/notes.js" || pathname === "/looks.js" || /^\/widgets\/[a-z-]+\.js$/.test(pathname)) return new Response(Bun.file(join(web, pathname.slice(1))), { headers: { ...noCache, "Content-Type": "text/javascript" } });
+        if (pathname === "/symbols.js" || pathname === "/app.js" || pathname === "/home.js" || pathname === "/notes.js" || pathname === "/looks.js" || /^\/widgets\/[a-z-]+\.js$/.test(pathname)) return new Response(Bun.file(join(web, pathname.slice(1))), { headers: { ...noCache, "Content-Type": "text/javascript" } });
         if (pathname === "/tokens.css") return new Response(Bun.file(join(web, "tokens.css")), { headers: { ...noCache, "Content-Type": "text/css" } }); // DESIGN.md's tokens
         // Markdown rendering for replies: marked (MIT) and DOMPurify (Apache-2.0/MPL-2.0), vendored unmodified
         if (["/vendor/marked.min.js", "/vendor/purify.min.js"].includes(pathname)) {
@@ -144,6 +144,13 @@ Bun.serve({
           const s = settings(), choice = { source: s.calendarSource, url: s.calendarUrl, googleCalendars: s.googleCalendars };
           return Response.json(await calendarEvents(choice, config.agentDir, config.timeZone, Date.now(), new URL(req.url).searchParams.get("fresh") === "1"));
         }
+        // the calendar page: a month's events (?y=2026&m=12)
+        if (pathname === "/api/calendar/month") {
+          const q = new URL(req.url).searchParams, y = Number(q.get("y")), m = Number(q.get("m"));
+          if (!Number.isInteger(y) || y < 1970 || y > 2200 || !Number.isInteger(m) || m < 1 || m > 12) return new Response("bad month", { status: 400 });
+          const s = settings(), choice = { source: s.calendarSource, url: s.calendarUrl, googleCalendars: s.googleCalendars };
+          return Response.json(await monthEvents(choice, config.agentDir, config.timeZone, y, m));
+        }
         // 설정 › 위젯: whether Google Calendar can be read (signed in in 계정), and its calendars to choose from
         // (calendars null: signed in, but Google did not answer)
         if (pathname === "/api/calendar/google") {
@@ -156,6 +163,13 @@ Bun.serve({
         }
       }
 
+      // the calendar page's 일정 추가: to the signed-in Google account's main calendar
+      if (req.method === "POST" && pathname === "/api/calendar/event") {
+        try { await addEvent(config.agentDir, config.timeZone, await req.json()); }
+        catch (err) { return Response.json({ error: (err as Error).message }, { status: 400 }); }
+        log("calendar_add", {}); // what it says stays out of the log
+        return Response.json({ ok: true });
+      }
       if (req.method === "POST" && pathname === "/api/settings") {
         const was = settings().memorySync, next = updateSettings(await req.json());
         if (next.memorySync && !was && memoryRemote()) pushNotes();

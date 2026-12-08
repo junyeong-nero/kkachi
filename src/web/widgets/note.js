@@ -3,7 +3,7 @@
 // how one is made is in docs/widgets.md.
 "use strict";
 
-const PIN_PATH = "M12 17v4M8 3h8l-1 6 3 3v2H6v-2l3-3z"; // a push pin
+const PIN_PATH = "keep"; // a push pin (Material Symbols' name for it)
 
 // A note's Markdown as a few plain lines: no headings' marks, links as their words, tables' cells apart.
 const plainLines = (md) => md.split("\n")
