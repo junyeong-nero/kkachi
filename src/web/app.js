@@ -802,7 +802,7 @@ async function preview(voice) {
 }
 
 // ---- screens: four main pages, each a tab of the bar at the bottom (a rail at the left on a computer):
-// 홈 (home.js), 대화 (새 대화 and the earlier conversations), 기기 (기기 추가 and the devices) and 노트
+// 홈 (home.js), 대화 (홈's ask box, then the earlier conversations), 기기 (기기 추가 and the devices) and 노트
 // (메모 쓰기, a search field and the notes). The conversation, a device, adding one, a note, a memo, 설정
 // and 홈's own pages open over them; going back shows the main page they were opened from. On a phone the
 // bar is on the main pages only: the conversation has its text box at the bottom ----
@@ -1478,7 +1478,6 @@ async function newChat() {
   showChat(); ready();
   toast("새 대화를 시작했어요");
 }
-$("new-conversation").addEventListener("click", newChat);
 $("new-chat").addEventListener("click", newChat);
 
 // ---- input: the mic button ----

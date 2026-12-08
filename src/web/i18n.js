@@ -48,6 +48,7 @@ const EN = {
   "날씨는 Open-Meteo(open-meteo.com)에서 받아요. 고른 위치가 그쪽으로 나가요.": "The weather comes from Open-Meteo (open-meteo.com); the place chosen is sent there.",
   "일정을 불러오지 못했어요. 설정에서 연결을 확인해 주세요.": "Could not load the calendar. Check its connection in Settings.",
   "Google 캘린더나 iCal 주소를 연결하면 다가오는 일정이 홈에 보여요.": "Connect Google Calendar or an iCal address to see what is coming up on Home.",
+  "대화 빼기": "Remove chat", "새로 물어보는 입력창과 지금 대화, 지난 대화. 홈 맨 위에 놓여요": "The box to ask something new, the chat going on and the earlier ones. It sits at the top of Home",
   "일정 추가": "Add an event", "지난달": "Previous month", "다음달": "Next month", ", 일정 {n}개": ", {n} events", "이 날은 일정이 없어요.": "Nothing on this day.", "이어서": "Continues",
   "예: 치과 예약": "e.g. Dentist", "제목": "Title", "날짜": "Date", "시작": "Starts", "끝": "Ends", "장소": "Place", "제목을 적어 주세요": "Give it a title",
   "추가하지 못했어요": "Could not add it", "일정을 추가했어요": "Event added", "Google 캘린더의 기본 캘린더에 들어가요.": "It goes into your main Google calendar.",

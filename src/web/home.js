@@ -164,14 +164,26 @@ function drawDash() {
   for (const item of dashLayout()) grid.append(tile(item));
   const fit = el("div", "dash-fit");
   fit.append(grid);
-  // the top: the ask box and the conversations, one over the other; side by side on a wide screen (index.html)
+  // the top: the ask box and the conversations, one over the other; side by side on a wide screen (index.html).
+  // In 홈 편집 a − takes it off, as a widget's does; 위젯 추가 puts it back.
   const resume = el("div", "group resume"), dock = el("div", "ask-dock"), top = el("div", "dash-top");
+  const off = el("button", "w-remove top-remove", `<i>${icon("remove")}</i>`);
+  off.type = "button"; off.setAttribute("aria-label", t("대화 빼기"));
+  off.addEventListener("click", () => showTop(false));
   resume.id = "dash-resume";
-  dock.append(askBox ??= makeAskBox());
+  dock.append(askBox ??= makeAskBox(), off);
   top.append(dock, resume);
+  top.hidden = !topShown();
   $("dash-body").replaceChildren(el("div", "main-top"), top, fit);
   drawDashTop();
   fillDash();
+}
+// 홈's top (the ask box and the conversations) is kept or taken off on this device, as the widgets are.
+const topShown = () => localStorage.getItem("kkachi.dashTop") !== "off";
+function showTop(on) {
+  if (on) localStorage.removeItem("kkachi.dashTop"); else localStorage.setItem("kkachi.dashTop", "off");
+  const top = $("dash-body").querySelector(".dash-top");
+  if (top) top.hidden = !on;
 }
 
 // ---- the top of 홈: a new conversation, the one going on ----
@@ -223,6 +235,8 @@ function makeAskBox() {
   form.append(shelf, area, tools);
   return form;
 }
+// 대화 has the same box over its list, kept at its top as 홈's is: a new conversation from there too.
+$("chats-ask").append(makeAskBox());
 const chev = () => el("span", "chev", icon("chevron_right"));
 function navRow(path, name, sub, go) {
   const b = el("button", "device item nav", '<span><span class="name"></span><span class="sub"></span></span>');
@@ -261,7 +275,7 @@ function editDash(on) {
 $("dash").addEventListener("pointerdown", () => (swallowClick = false), true);
 $("dash").addEventListener("click", (e) => {
   if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); return; }
-  if (dashEditing && !e.target.closest(".w, .main-top")) editDash(false);
+  if (dashEditing && !e.target.closest(".w, .main-top, .top-remove")) editDash(false);
 }, true);
 
 // A placed widget (or its preview in 위젯 추가): the item it shows is kept on the element.
@@ -881,6 +895,15 @@ function openGallery() {
   // what the previews show and 홈 has not read (a widget not on it): read now
   const missing = new Set(Object.keys(WIDGETS).filter((id) => !have.has(id)).flatMap((id) => WIDGETS[id].needs ?? []).filter((name) => dash[name] === undefined));
   for (const name of missing) { const [url, pick] = SOURCES[name]; fetch(url).then((x) => (x.ok ? x.json() : null)).catch(() => null).then((r) => { dash[name] = pick(r); fillDash(); }); }
+  // 홈's top, taken off: back at the top of 홈 (a picture of its box, not to use)
+  if (!topShown()) {
+    const item = el("section", "gallery-item"), ask = el("div", "ask look-ask", `<div class="look-ph"></div><div class="ask-tools"><span class="ask-photo">${icon(PHOTO_PATH)}</span><span class="ask-mic">${icon(MIC_PATH)}</span><span class="ask-send">${icon("arrow_upward")}</span></div>`);
+    ask.querySelector(".look-ph").textContent = t("까치에게 새로 물어보기");
+    ask.inert = true;
+    item.append(text("h2", "", "대화"), text("p", "note", "새로 물어보는 입력창과 지금 대화, 지난 대화. 홈 맨 위에 놓여요"), ask,
+      actions(button("홈에 추가", () => { showTop(true); closePage(); $("dash").scrollTop = 0; }, "play primary")));
+    items.unshift(item);
+  }
   $("devices-body").replaceChildren(backButton(), text("h1", "", "위젯 추가"), text("p", "lede", items.length ? "홈에 둘 위젯과 크기를 고르세요. 크기는 홈에서도 바꿀 수 있어요." : "모든 위젯이 홈에 있어요."), ...items);
 }
 

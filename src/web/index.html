@@ -279,6 +279,10 @@
   .ask svg { width: 21px; height: 21px; }
   .resume { margin-top: 4px; }
   .resume[hidden] { display: none; }
+  .dash-top[hidden] { display: none; } /* taken off in 홈 편집 (home.js) */
+  .ask-dock > .top-remove { top: -10px; left: -14px; } /* 홈 편집's − on its top, as on a widget */
+  #dash.editing .dash-top :is(.ask, .resume) { pointer-events: none; } /* while they shake, a tap there ends it */
+  #chats-ask + .group { margin-top: 8px; }
   /* a wide 홈 (six across): the ask box over four cells and the conversations over two, side by side and kept at
      the top together, both as tall as the taller; narrower there is no band of its own and they stack as above.
      By 홈's own width (and 테마 고르기's picture of it) */
@@ -962,7 +966,8 @@
 
 <!-- 대화, 기기 and 노트: the main pages beside 홈, each a tab of the bar (app.js) -->
 <main id="tab-chats" class="pane tab"><div class="pane-in">
-  <div class="main-top"><h1>대화</h1><button type="button" class="play" id="new-conversation">새 대화</button></div>
+  <div class="main-top"><h1>대화</h1></div>
+  <div class="ask-dock" id="chats-ask"></div><!-- a new conversation, as on 홈 (home.js) -->
   <div class="group" id="chat-list"><div class="loading">불러오는 중…</div></div>
 </div></main>
 <main id="tab-devices" class="pane tab"><div class="pane-in">

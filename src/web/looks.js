@@ -30,6 +30,7 @@ function lookScreen() {
   const top = el("div", "dash-top"), resume = $("dash-resume")?.cloneNode(true);
   top.append(ask);
   if (resume) { resume.removeAttribute("id"); top.append(resume); }
+  top.hidden = !topShown(); // taken off 홈 on this device (home.js)
   inner.append(top, fit);
   const tabs = $("tabs").cloneNode(true);
   tabs.removeAttribute("id"); tabs.className = "look-tabs";
@@ -225,8 +226,10 @@ function setRefraction() {
     lensDefs = svg.appendChild(document.createElementNS(SVG_NS, "defs"));
     document.body.append(svg);
   }
-  for (const [target, id] of [[$("tabs"), "lens-tabs"], [document.querySelector(".ask-dock .ask"), "lens-ask"]]) {
+  // the tab bar, and each ask box (홈's and 대화's, drawn at different times: an id of its own each)
+  for (const [target, name] of [[$("tabs"), "lens-tabs"], ...[...document.querySelectorAll(".ask-dock .ask")].map((a) => [a, ""])]) {
     if (!target || lenses.has(target)) continue;
+    const id = name || `lens-ask-${lenses.size}`;
     const filter = document.createElementNS(SVG_NS, "filter"), image = document.createElementNS(SVG_NS, "feImage"), bend = document.createElementNS(SVG_NS, "feDisplacementMap");
     filter.id = id;
     for (const [k, v] of [["x", 0], ["y", 0], ["filterUnits", "userSpaceOnUse"], ["primitiveUnits", "userSpaceOnUse"], ["color-interpolation-filters", "sRGB"]]) filter.setAttribute(k, v);
