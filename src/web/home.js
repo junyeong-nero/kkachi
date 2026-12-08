@@ -517,23 +517,25 @@ function dragging(w, e, start, done) {
     const n = w.getBoundingClientRect();
     w.style.transform = `translate(${px - grab.x - n.left}px, ${py - grab.y - n.top}px)`;
   };
+  // The orders it could take: put anywhere in the order, or trading places with another (one the grid moved
+  // up into a gap, beside a wide one, is reached only so).
   const reorder = () => {
-    const others = [...grid.children].filter((x) => x !== w), now = [...grid.children].indexOf(w);
+    const items = [...grid.children], others = items.filter((x) => x !== w), orders = [];
+    for (let i = 0; i <= others.length; i++) orders.push([...others.slice(0, i), w, ...others.slice(i)]);
+    for (const x of others) orders.push(items.map((n) => (n === w ? x : n === x ? w : n)));
     const g = grid.getBoundingClientRect(), css = getComputedStyle(grid), gap = parseFloat(css.columnGap);
     const cols = css.gridTemplateColumns.split(" ").length, cell = (g.width - gap * (cols - 1)) / cols, row = parseFloat(css.gridAutoRows);
-    const off = (i) => { // how far the finger is from the widget's cells with it at i in the order
-      const sizes = others.map((x) => x.item.size);
-      sizes.splice(i, 0, w.item.size);
-      const s = gridSlots(sizes, cols)[i], left = g.left + s.c * (cell + gap), top = g.top + s.r * (row + gap);
+    const off = (order) => { // how far the finger is from the widget's cells in that order
+      const i = order.indexOf(w), s = gridSlots(order.map((x) => x.item.size), cols)[i], left = g.left + s.c * (cell + gap), top = g.top + s.r * (row + gap);
       return Math.hypot(Math.max(left - px, 0, px - (left + s.w * cell + (s.w - 1) * gap)), Math.max(top - py, 0, py - (top + s.h * row + (s.h - 1) * gap)));
     };
-    const here = off(now);
+    const here = off(items);
     if (!here) return;
-    let best = now, bestOff = here;
-    for (let i = 0; i <= others.length; i++) { const d = off(i); if (d < bestOff) { best = i; bestOff = d; } }
-    if (best === now || (bestOff && bestOff > here - 16)) return; // under the finger, or clearly nearer: not for a tremble
+    let best = null, bestOff = here;
+    for (const o of orders) { const d = off(o); if (d < bestOff) { best = o; bestOff = d; } }
+    if (!best || (bestOff && bestOff > here - 16)) return; // under the finger, or clearly nearer: not for a tremble
     const was = others.map((n) => { const b = n.getBoundingClientRect(); stopGlide(n); return [n, b]; });
-    if (best < others.length) others[best].before(w); else grid.append(w);
+    best.forEach((n, i) => { if (grid.children[i] !== n) grid.children[i].before(n); });
     glide(was);
   };
   const tick = () => {
