@@ -18,7 +18,9 @@ export interface Settings {
   model: string;    // primary Pi model; config.models stay as fallbacks
   thinking: string; // Pi thinking level
   memorySync: boolean; // pull and push the notes with their upstream (services/memory/git.ts reads this file)
-  calendarUrl: string; // 홈's calendar: an iCal (ICS) address, "" for none (src/calendar.ts)
+  calendarSource: "google" | "ical"; // 홈's calendar: Google Calendar through its sign-in, or the iCal address (src/calendar.ts)
+  calendarUrl: string; // an iCal (ICS) address, "" for none
+  googleCalendars: string[]; // the Google calendars to show; none: the ones shown in Google Calendar
   place: { name: string; lat: number; lon: number } | null; // 홈's weather; null: the time zone's city (src/weather.ts)
   look: Look;       // 외형's 테마, in Kkachi Home and on the device pages (src/web/tokens.css)
 }
@@ -42,7 +44,9 @@ const defaults: Settings = {
   model: config.models[0],
   thinking: config.thinking,
   memorySync: /^(1|true|on|yes)$/i.test(process.env.KKACHI_MEMORY_SYNC ?? ""),
+  calendarSource: "google",
   calendarUrl: "",
+  googleCalendars: [],
   place: null,
   look: "kkachi",
 };
@@ -51,6 +55,8 @@ const defaults: Settings = {
 const stored = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 let current: Settings = { ...defaults, ...Object.fromEntries(Object.entries(stored).filter(([k]) => k in defaults)) };
 if (Object.keys(stored).length && !stored.lang) current.lang = "ko"; // an install from before English: it was Korean
+// From before Google Calendar: an iCal address pasted stays what the calendar shows.
+if (stored.calendarUrl && !stored.calendarSource) current.calendarSource = "ical";
 // From before: no engine chosen, or the device's own voice (gone: it was silent on iPhones while their
 // microphone was open), so this computer's when it was chosen before, else online.
 if (!stored.tts || stored.tts === "device") current.tts = stored.voiceBy?.local || config.tts.provider === "supertonic" ? "local" : "edge";
@@ -71,6 +77,9 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   if (typeof patch.model === "string" && patch.model.includes("/")) next.model = patch.model;
   if (typeof patch.memorySync === "boolean") next.memorySync = patch.memorySync;
   if (typeof patch.calendarUrl === "string" && (!patch.calendarUrl.trim() || /^(https?|webcal):\/\/\S+$/i.test(patch.calendarUrl.trim()))) next.calendarUrl = patch.calendarUrl.trim();
+  if (patch.calendarSource === "google" || patch.calendarSource === "ical") next.calendarSource = patch.calendarSource;
+  const ids = patch.googleCalendars;
+  if (Array.isArray(ids) && ids.length <= 100 && ids.every((x) => typeof x === "string" && x.length <= 300)) next.googleCalendars = [...new Set(ids)];
   const p = patch.place;
   if (p === null || (p && typeof p.name === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lon))) next.place = p ? { name: p.name.slice(0, 80), lat: p.lat, lon: p.lon } : null;
   if (typeof patch.thinking === "string" && THINKING.some((t) => t.id === patch.thinking)) next.thinking = patch.thinking;

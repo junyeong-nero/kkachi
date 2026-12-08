@@ -950,7 +950,7 @@ function showCat(cat) {
   $("settings-body").querySelector(".cat-home").hidden = !!cat;
   for (const n of document.querySelectorAll("#settings .cat")) n.hidden = n.dataset.cat !== cat;
   if (!cat) renderSums();
-  if (cat === "widgets") renderWidgetSettings(); // home.js
+  if (cat === "widgets") renderWidgetSettings(true); // home.js
   $("settings").scrollTop = 0;
   enter($("settings-body"), "forward");
 }

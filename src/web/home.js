@@ -656,7 +656,7 @@ registerWidget({
 });
 
 registerWidget({
-  id: "calendar", name: "일정", note: "오늘과 다음 일정. 캘린더의 iCal 주소로 연결해요", icon: ICONS.calendar, sizes: ["small", "wide", "large"], needs: ["calendar"],
+  id: "calendar", name: "일정", note: "오늘과 다음 일정. Google 캘린더나 iCal 주소로 연결해요", icon: ICONS.calendar, sizes: ["small", "wide", "large"], needs: ["calendar"],
   options: { view: { name: "보기", choices: { list: "목록", next: "다음 일정" }, sizes: ["wide", "large"] } },
   settings: () => calendarSettings(),
   render(size, item) {
@@ -666,7 +666,7 @@ registerWidget({
     const now = new Date();
     const dateBlock = el("div");
     dateBlock.append(wText("w-label", dateOf(now, { weekday: "long" })), wText("w-big", String(now.getDate())));
-    if (!c.connected) return { key: "none", open, body: [dateBlock, wFill(), wText("w-mid", "캘린더 연결"), wText("w-sub", "iCal 주소를 넣으면 일정이 보여요")] };
+    if (!c.connected) return { key: "none", open, body: [dateBlock, wFill(), wText("w-mid", "캘린더 연결"), wText("w-sub", "설정에서 연결하면 일정이 보여요")] };
     const events = c.events.filter((e) => (e.allDay ? localDay(e.end) > new Date(now.getFullYear(), now.getMonth(), now.getDate()) : Date.parse(e.end || e.start) > now.getTime() || Date.parse(e.start) > now.getTime()));
     const key = [now.toDateString(), events];
     if (size === "small") {
@@ -895,29 +895,39 @@ function renderWeatherPage() {
 }
 
 // ---- 설정 › 위젯: what the widgets need, apart from the pages that show them: each widget's settings()
-// (the weather's place, the calendar's iCal address). Shown as what it is now in 설정's list. ----
+// (the weather's place, the calendar: Google Calendar or an iCal address). Shown as what it is now in 설정's list. ----
 function widgetSum() {
   const place = saved?.place?.name ?? dash.weather?.place.name ?? t("시간대 도시");
-  return `${place}, ${t(saved?.calendarUrl ? "캘린더 연결됨" : "캘린더 없음")}`;
+  const google = (dash.calendar?.source ?? (googleCal?.signedIn && saved?.calendarSource)) === "google";
+  return `${place}, ${t(google ? "Google 캘린더" : dash.calendar?.connected || saved?.calendarUrl ? "캘린더 연결됨" : "캘린더 없음")}`;
 }
 // From a widget's page: 설정 opened on 위젯, going back to that page.
 function openWidgetSettings(back) { openPage("settings", null, back); showCat("widgets"); }
 let placeQuery = "", placeResults = null, placeTimer = 0;
-async function renderWidgetSettings() {
+// Google Calendar's sign-in and calendars (/api/calendar/google, which asks Google): read when 설정 › 위젯
+// opens, not each time it is drawn again (a city typed). undefined: not read yet; null: could not.
+let googleCal;
+async function renderWidgetSettings(opened = false) {
   saved ??= await fetch("/api/settings").then((r) => r.json()).then((j) => j.settings).catch(() => null);
-  $("widget-settings").replaceChildren(...Object.values(WIDGETS).flatMap((w) => w.settings?.() ?? []));
+  const draw = () => $("widget-settings").replaceChildren(...Object.values(WIDGETS).flatMap((w) => w.settings?.() ?? []));
+  draw();
+  if (!opened && googleCal !== undefined) return;
+  googleCal = await fetch("/api/calendar/google").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  draw();
+}
+// One of a few to choose, as a voice is (음성 › 목소리); `group` names the radio group.
+function pickRow(group, name, sub, on, choose) {
+  const r = el("label", "pick", `<input type="radio" name="${group}"><span><span class="name"></span><span class="sub"></span></span>`);
+  r.querySelector(".name").textContent = name; r.querySelector(".sub").textContent = sub;
+  const input = r.querySelector("input"); input.checked = on;
+  input.addEventListener("change", choose);
+  return r;
 }
 function weatherSettings() {
   const parts = [];
-  // the weather's place, chosen as a voice is (음성 › 목소리): the place picked, or the time zone's
-  // city; then this device's own place, and a search for another city
-  const pick = (name, sub, on, choose) => {
-    const r = el("label", "pick", '<input type="radio" name="weather-place"><span><span class="name"></span><span class="sub"></span></span>');
-    r.querySelector(".name").textContent = name; r.querySelector(".sub").textContent = sub;
-    const input = r.querySelector("input"); input.checked = on;
-    input.addEventListener("change", choose);
-    return r;
-  };
+  // the weather's place: the place picked, or the time zone's city; then this device's own place, and a
+  // search for another city
+  const pick = (...a) => pickRow("weather-place", ...a);
   const rows = [];
   if (saved?.place) rows.push(pick(saved.place.name, t("고른 위치"), true, () => {}));
   rows.push(pick(t("시간대 도시"), !saved?.place && dash.weather ? dash.weather.place.name : t("서버 시간대의 도시"), !saved?.place, () => setPlace(null)));
@@ -958,13 +968,39 @@ function weatherSettings() {
   parts.push(text("p", "note", "날씨는 Open-Meteo(open-meteo.com)에서 받아요. 고른 위치가 그쪽으로 나가요."));
   return parts;
 }
-// the calendar: connected (where to, and 연결 해제), or its iCal address to connect
+// the calendar: where from (Google Calendar, when it is signed in to in 계정, or an iCal address), and then
+// Google's calendars to show, or the address: connected (where to, and 연결 해제) or to connect
 function calendarSettings() {
   const parts = [text("h2", "", "캘린더")];
+  if (googleCal === undefined) return [...parts, el("div", "loading", "불러오는 중…")];
+  let host = "";
+  try { host = new URL((saved?.calendarUrl ?? "").replace(/^webcal:/i, "https:")).host; } catch {}
+  if (googleCal?.signedIn) {
+    const google = saved?.calendarSource !== "ical", pick = (...a) => pickRow("calendar-source", ...a);
+    parts.push(groupOf([
+      pick(t("Google 캘린더"), t("계정의 Google 로그인으로 읽어요"), google, () => setCalendar({ calendarSource: "google" })),
+      pick(t("iCal 주소"), host || t("주소를 붙여 넣어 연결해요"), !google, () => setCalendar({ calendarSource: "ical" })),
+    ]));
+    if (google) {
+      const all = googleCal.calendars, chosen = saved?.googleCalendars ?? [];
+      if (!all) return [...parts, el("div", "loading", "캘린더 목록을 불러오지 못했어요")];
+      // none chosen yet: the ones shown in Google Calendar
+      const on = new Set(all.filter((c) => (chosen.length ? chosen.includes(c.id) : c.shown)).map((c) => c.id));
+      parts.push(text("h2", "", "보여 줄 캘린더"), groupOf(all.map((c) => {
+        const r = row(c.name, "");
+        r.querySelector(".name").translate = false; // the user's own names
+        r.append(switchFor(on.has(c.id), c.name, (v) => {
+          if (v) on.add(c.id); else on.delete(c.id);
+          if (!on.size) { on.add(c.id); toast("캘린더를 하나는 골라 주세요"); renderWidgetSettings(); return; }
+          setCalendar({ googleCalendars: all.filter((x) => on.has(x.id)).map((x) => x.id) });
+        }));
+        return r;
+      })), text("p", "note", "오늘과 다음 일주일의 일정을 10분마다 읽어요. 처음에는 Google 캘린더에서 보이게 해 둔 캘린더들이에요."));
+      return parts;
+    }
+  }
   if (saved?.calendarUrl) {
-    let host = "";
-    try { host = new URL(saved.calendarUrl.replace(/^webcal:/i, "https:")).host; } catch {}
-    const on = row(t("캘린더 연결됨"), host, { label: "연결 해제", click: () => setCalendar("") });
+    const on = row(t("캘린더 연결됨"), host, { label: "연결 해제", click: () => setCalendar({ calendarUrl: "" }, "연결을 끊었어요") });
     on.classList.add("cap"); on.prepend(el("span", "pic", icon(ICONS.calendar)));
     parts.push(groupOf([on]), text("p", "note", "오늘과 다음 일주일의 일정을 10분마다 읽어요. 다른 캘린더로 바꾸려면 연결을 해제하고 새 주소를 넣으세요."));
     return parts;
@@ -974,17 +1010,19 @@ function calendarSettings() {
   const go = button("연결", () => {
     const url = input.value.trim();
     if (!/^(https?|webcal):\/\/\S+$/i.test(url)) { toast("iCal 주소가 아니에요"); input.focus(); return; }
-    setCalendar(url);
+    setCalendar({ calendarUrl: url, calendarSource: "ical" }, "연결했어요");
   }, "play primary");
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go.click(); } });
   const form = el("div", "form");
   form.append(field("iCal 주소", input), actions(go));
   parts.push(groupOf([form]), text("p", "note", "Google 캘린더는 설정 › 내 캘린더 › 캘린더 통합의 'iCal 형식의 비공개 주소'를 붙여 넣으세요. Apple 과 Outlook 캘린더의 공유 주소도 돼요. 이 주소를 아는 사람은 일정을 볼 수 있으니 남에게 보여 주지 마세요."));
+  if (!googleCal?.signedIn) parts.push(text("p", "note", "설정 › 계정에서 Google 에 캘린더를 골라 로그인하면 주소 없이 Google 캘린더를 읽어요."));
   return parts;
 }
-async function setCalendar(url) {
-  if (!(await saveWidgetSetting({ calendarUrl: url }))) return;
-  toast(url ? "연결했어요" : "연결을 끊었어요");
+// A calendar setting saved (`done`: what to say), and the calendar read again with it.
+async function setCalendar(patch, done) {
+  if (!(await saveWidgetSetting(patch))) return;
+  if (done) toast(done);
   dash.calendar = undefined; fillDash();
   dash.calendar = await fetch("/api/calendar").then((x) => (x.ok ? x.json() : null)).catch(() => null);
   fillDash();
@@ -1011,7 +1049,7 @@ function openCalendar() { openPage("calendar", null, "home"); renderCalendarPage
 function renderCalendarPage() {
   const c = dash.calendar, parts = [backButton(), text("h1", "", "일정")];
   if (c === undefined) parts.push(el("div", "loading", "불러오는 중…"));
-  else if (!c) parts.push(text("p", "lede", "일정을 불러오지 못했어요. 주소가 맞는지 확인해 주세요."));
+  else if (!c) parts.push(text("p", "lede", "일정을 불러오지 못했어요. 설정에서 연결을 확인해 주세요."));
   else if (c.connected) {
     if (!c.events.length) parts.push(text("p", "lede", "다가오는 일정이 없어요."));
     const byDay = new Map();
@@ -1028,7 +1066,7 @@ function renderCalendarPage() {
         return r;
       })));
     }
-  } else parts.push(text("p", "lede", "캘린더의 iCal 주소를 넣으면 오늘과 다음 일주일의 일정이 홈에 보여요."));
+  } else parts.push(text("p", "lede", "Google 캘린더나 iCal 주소를 연결하면 오늘과 다음 일주일의 일정이 홈에 보여요."));
   if (!c?.connected && c !== undefined) parts.push(actions(button("설정에서 연결", () => openWidgetSettings(Object.assign(openCalendar, { word: "일정" })), "play primary")));
   $("devices-body").replaceChildren(...parts);
 }

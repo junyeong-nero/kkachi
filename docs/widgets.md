@@ -26,7 +26,7 @@ registerWidget({
 - 공유 데이터: `SOURCES`(`home.js`)에 `notes`(`/api/notes`), `weather`, `calendar`가 있다. 위젯이 `needs`로 이름을 대면 홈에 놓인 위젯이 필요로 하는 것만 읽고, 결과는 `dash.notes`처럼 같은 이름으로 둔다. `undefined`는 읽는 중, `null`은 못 읽음이다.
 - 그리기 도우미: `wLabel(id, 글, 아이콘)`, `wText(class, 글)`, `wFill()`, `wList(rows)`, `noteButton(노트, 아랫줄)`. 글자 크기는 `w-big`(큰 숫자), `w-mid`, `w-sub`(muted), 줄 수 제한은 `w-clip`(두 줄), `w-excerpt`(`--lines`). 색은 테마의 토큰(`--surface`, `--bg`, `--muted`…)만 쓴다. 그래야 모든 테마와 리퀴드 글래스에서 맞는다.
 - 칸 크기: 격자는 자기 폭에 따라 2, 3, 4, 6칸이 되고, 칸 하나는 어느 화면에서나 가로세로 150~235px쯤다(넓게는 칸 둘과 틈 12px, 크게는 그 제곱). 가장 작은 칸(150px)에서도 글이 반쯤 잘려 보이지 않게 만든다. `wList`는 들어가는 줄만 온전히 보여 주므로(넘치는 줄은 보이지 않는 옆 단으로 넘어간다) 줄을 넛넉히 주어도 된다. 한 줄에 두어야 하는 글은 `white-space: nowrap`과 말줄임표를 준다.
-- 서버 데이터가 새로 필요하면 `src/server.ts`에 GET 경로를 두고, 설정이 필요하면 `src/settings.ts`에 키와 검증을 더한다(날씨의 `place`, 일정의 `calendarUrl`).
+- 서버 데이터가 새로 필요하면 `src/server.ts`에 GET 경로를 두고, 설정이 필요하면 `src/settings.ts`에 키와 검증을 더한다(날씨의 `place`, 일정의 `calendarSource`, `calendarUrl`, `googleCalendars`).
 - 배치는 이 기기의 `localStorage`(`kkachi.dash`)에 `{ id, type, size, config }`의 목록으로 남는다. `id`는 놓인 위젯 하나의 이름(핀 노트는 `note:<경로>`), `type`은 위 `id`다. 예전 형식 `[type, size]`도 그대로 읽는다. 모르는 종류는 빠진다.
 - 위젯을 넣고 빼는 함수: `addToDash(item)`(맨 앞에), `changeItem(id, (item) => 바뀐 item)`(저장하고 그 자리에 다시 그린다), `removeItem(id)`, `saveDash(list)`, `dashLayout()`.
 - 위젯을 길게 누르면 나오는 메뉴(크기, 위젯 편집, 홈 편집, 위젯 제거)와 위젯 편집 시트는 모든 위젯에 저절로 생긴다. 시트에는 `sizes`가 둘 이상이면 크기, 그리고 지금 크기에서 고를 수 있는 `options`가 나온다.
