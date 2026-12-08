@@ -5,7 +5,7 @@
 // as the grid is wider (an iPad, a computer; index.html);
 // a widget is small (one cell), wide (two across) or large (two by two). Which ones, their sizes and their
 // order are kept on this device. One held down (or right-clicked) lifts with a menu: its sizes, 위젯 편집
-// (its size and how it lays out what it shows), 홈 편집, 위젯 제거. How everything looks is the theme's (외형). In 홈 편집 (or with the edit button) they shake: dragged
+// (its size and how it lays out what it shows), 홈 편집, 위젯 제거; held and moved on, it is dragged in 홈 편집. How everything looks is the theme's (외형). In 홈 편집 (or with the edit button) they shake: dragged
 // to move, tapped to edit, − takes one off, the corner button changes its size, + opens 위젯 추가.
 "use strict";
 
@@ -143,6 +143,7 @@ async function refreshDash() {
     ptr.state = "ready"; ptr.x = e.touches[0].clientX; ptr.y = e.touches[0].clientY;
   }, { passive: true });
   pane.addEventListener("touchmove", (e) => {
+    if (ptr.state !== "idle" && (dashEditing || document.querySelector("dialog[open]"))) return letGo(e); // a widget held, then moved
     const touch = e.touches[0];
     if (ptr.state === "ready") { // decided at the first move: the browser scrolls if that one is not stopped
       const dx = touch.clientX - ptr.x, dy = touch.clientY - ptr.y;
@@ -320,14 +321,37 @@ setInterval(() => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && page() === "home") { loadDash(); fillDash(); } });
 
 // ---- holding, dragging ----
+// The pointer, or its touch, among an event's (start: where it went down, its pointerId and touch identifier).
+// A touch is followed by its touch events too: they keep going to the widget first touched, while its
+// pointer may be cancelled once the menu covers it.
+const pointOf = (e, start) => (e.pointerId === start.id ? e : [...(e.changedTouches ?? [])].find((x) => x.identifier === start.touch));
 function press(w) {
-  let timer = 0, start = null, drag = null, dragged = false;
+  let timer = 0, start = null, drag = null, dragged = false, touch;
   w.addEventListener("pointerdown", (e) => {
     dragged = false;
     if (e.button !== 0 || e.target.closest(".w-remove, .w-size") || (!dashEditing && e.target.closest("textarea, input"))) return;
-    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    if (!dashEditing) timer = setTimeout(() => { timer = 0; start = null; swallowClick = true; navigator.vibrate?.(10); openHold(w); }, 500);
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType === "touch" ? touch : undefined };
+    if (!dashEditing) timer = setTimeout(() => { timer = 0; const s = start; start = null; swallowClick = true; navigator.vibrate?.(10); openHold(w); if (holder?.open) held(s); }, 500);
   });
+  w.addEventListener("touchstart", (e) => { touch = e.changedTouches[0].identifier; if (start) start.touch = touch; }, { passive: true }); // after pointerdown, or before
+  // Held, it lifts with its menu; moved on without letting go, past a few pixels, the menu goes, 홈 is
+  // edited and the widget follows, as on an iPhone. Let go first, the menu stays. Followed on the document:
+  // the menu covers the finger.
+  const held = (s) => {
+    const move = (e) => {
+      const p = pointOf(e, s);
+      if (!p) return;
+      if (!holder.open) return off(); // closed another way (Esc)
+      if (e.type === "touchmove") e.preventDefault(); // nor scrolled
+      if (Math.hypot(p.clientX - s.x, p.clientY - s.y) <= 10) return;
+      off(); holder.close(); editDash(true);
+      drag = dragged = true; dragging(w, p, s, () => (drag = false));
+    };
+    const up = (e) => { if (pointOf(e, s) && !(e.type === "pointercancel" && s.touch !== undefined)) off(); };
+    const on = [["pointermove", move], ["touchmove", move], ["pointerup", up], ["pointercancel", up], ["touchend", up], ["touchcancel", up]];
+    const off = () => { for (const [type, f] of on) document.removeEventListener(type, f, true); };
+    for (const [type, f] of on) document.addEventListener(type, f, { capture: true, passive: false });
+  };
   // while they shake, a tap (not a drag) opens 위젯 편집, as on an iPhone
   w.addEventListener("click", (e) => { if (dashEditing && !dragged && !e.target.closest("button")) openWidgetEdit(w.item.id); });
   w.addEventListener("pointermove", (e) => {
@@ -480,7 +504,7 @@ const stopGlide = (n) => n.getAnimations().forEach((a) => a.id === "glide" && a.
 // cells under the finger (or nearest it), worked out from the layout rather than moved and measured, so it
 // cannot swing between two orders. Near the top or bottom of the screen the page scrolls. The pointer is
 // followed on the document: moving the widget in the grid loses its pointer capture, and the finger may
-// outrun it or be lifted over the tab bar. done: called once it is let go.
+// outrun it or be lifted over the tab bar (a touch by its touch events too: pointOf). done: called once it is let go.
 function dragging(w, e, start, done) {
   const grid = $("dash-grid"), scroller = $("dash");
   stopGlide(w); // picked up again as it lands
@@ -519,9 +543,9 @@ function dragging(w, e, start, done) {
   };
   raf = requestAnimationFrame(tick);
   place();
-  const follow = (e) => { if (e.pointerId === start.id) { px = e.clientX; py = e.clientY; reorder(); place(); } };
+  const follow = (e) => { const p = pointOf(e, start); if (p) { px = p.clientX; py = p.clientY; reorder(); place(); } };
   const drop = (e) => {
-    if (e.pointerId !== start.id) return;
+    if (!pointOf(e, start) || (e.type === "pointercancel" && start.touch !== undefined)) return; // a touch ends with its touchend
     for (const [type, f] of on) document.removeEventListener(type, f, true);
     cancelAnimationFrame(raf);
     const held = w.getBoundingClientRect(), scale = getComputedStyle(w).scale;
@@ -531,7 +555,7 @@ function dragging(w, e, start, done) {
     swallowClick = true; // the click a mouse makes as it is let go, maybe outside the widget, is not a tap
     done();
   };
-  const on = [["pointermove", follow], ["pointerup", drop], ["pointercancel", drop]];
+  const on = [["pointermove", follow], ["pointerup", drop], ["pointercancel", drop], ["touchmove", follow], ["touchend", drop], ["touchcancel", drop]];
   for (const [type, f] of on) document.addEventListener(type, f, true);
 }
 
