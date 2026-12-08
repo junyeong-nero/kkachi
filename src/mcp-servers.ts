@@ -5,6 +5,7 @@
 // it needs; any other can be added by its address or its command.
 import { config } from "./config";
 import { readAgentJson, writeAgentJson } from "./agent-dir";
+import { hasTokens } from "./mcp-signin";
 
 type Field = { key: string; label: string; placeholder?: string; secret?: boolean; value?: string };
 type Choice = { key: string; label: string; on?: boolean };
@@ -51,13 +52,17 @@ export const SUGGESTED: Suggested[] = [
     choices: [{ key: "calendar", label: "캘린더", on: true }, { key: "gmail", label: "Gmail", on: true }, { key: "drive", label: "드라이브" }],
     signIn: true,
     // One server per product, each signed in to on its own. A desktop-app client takes Pi's callback on
-    // any 127.0.0.1 port.
+    // any 127.0.0.1 port. Each asks for the scopes Google documents for its server and no others
+    // (its help page); gmail.modify lets Kkachi send and trash mail (docs/extensions.md).
     make: (v) => {
-      const oauth = { clientId: v.clientId, clientSecret: v.clientSecret };
+      const oauth = (scopes: string) => ({ clientId: v.clientId, clientSecret: v.clientSecret, scope: scopes.split(" ").map((s) => `https://www.googleapis.com/auth/${s}`).join(" ") });
       const all: Record<string, object> = {
-        "google-calendar": { url: "https://calendarmcp.googleapis.com/mcp/v1", oauth, exposure: "deferred", description: "Google Calendar: the user's calendars and events" },
-        gmail: { url: "https://gmailmcp.googleapis.com/mcp/v1", oauth, exposure: "deferred", description: "Gmail: the user's mail" },
-        "google-drive": { url: "https://drivemcp.googleapis.com/mcp/v1", oauth, exposure: "deferred", description: "Google Drive: the user's files" },
+        "google-calendar": {
+          url: "https://calendarmcp.googleapis.com/mcp/v1", oauth: oauth("calendar.calendarlist.readonly calendar.events.freebusy calendar.events.readonly calendar.events"),
+          exposure: "deferred", description: "Google Calendar: the user's calendars and events",
+        },
+        gmail: { url: "https://gmailmcp.googleapis.com/mcp/v1", oauth: oauth("gmail.readonly gmail.compose gmail.modify"), exposure: "deferred", description: "Gmail: the user's mail" },
+        "google-drive": { url: "https://drivemcp.googleapis.com/mcp/v1", oauth: oauth("drive.readonly drive.file"), exposure: "deferred", description: "Google Drive: the user's files" },
       };
       return Object.fromEntries(Object.entries(all).filter(([n]) => v[{ "google-calendar": "calendar", gmail: "gmail", "google-drive": "drive" }[n]!] === "on"));
     },
@@ -151,10 +156,15 @@ export async function listServers(fresh = false) {
   }
   return Object.entries(servers()).map(([name, s]) => {
     const suggested = SUGGESTED.find((x) => x.id === s.kkachi);
+    const state = checked!.states[name] ?? { state: s.enabled === false ? "disabled" : "unknown", tools: 0 };
+    // Signed in: Pi holds its tokens. Google's servers connect and list tools without them, so connected
+    // alone does not say it; without them a sign-in server needs one.
+    const signedIn = suggested?.signIn && s.url ? hasTokens(config.agentDir, name, s.url) : undefined;
     return {
       name, title: suggested && Object.keys(suggested.make(ALL)).length > 1 ? `${suggested.name} ${{ "google-calendar": "캘린더", gmail: "Gmail", "google-drive": "드라이브" }[name] ?? name}` : suggested?.name ?? name,
       suggested: s.kkachi ?? null, signIn: !!suggested?.signIn, kind: s.url ? "url" : "command",
-      enabled: s.enabled !== false, ...(checked!.states[name] ?? { state: s.enabled === false ? "disabled" : "unknown", tools: 0 }),
+      enabled: s.enabled !== false, ...state, ...(signedIn === undefined ? {} : { signedIn }),
+      ...(signedIn === false && state.state === "connected" ? { state: "needs-auth" } : {}),
     };
   });
 }

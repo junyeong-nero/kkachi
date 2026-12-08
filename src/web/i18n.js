@@ -154,11 +154,12 @@ const EN = {
   "OpenAI API 키": "An OpenAI API key", "OpenRouter API 키. 무료 모델도 있어요": "An OpenRouter API key. Some models are free", "받아쓰기와 다듬기를 Groq 로 할 때 써요": "For dictation and tidying with Groq",
   "1. 로그인 페이지를 열고 로그인해서 허용하세요.": "1. Open the sign-in page, sign in and allow it.",
   "2. 그러면 열리지 않는 페이지(127.0.0.1)로 넘어가요. 그 페이지의 주소를 통째로 복사해서 붙여 넣으세요.": "2. You then land on a page that does not load (127.0.0.1). Copy that page's whole address and paste it here.",
-  "주소": "Address", "기다리는 로그인이 없어요": "No sign-in is waiting", "주소 전체를 붙여 넣어 주세요": "Paste the whole address", "로그인 뒤에 열린 주소가 아니에요": "That is not the address the sign-in ended on", "로그인하지 못했어요": "Could not sign in",
+  "주소": "Address", "기다리는 로그인이 없어요": "No sign-in is waiting", "주소 전체를 붙여 넣어 주세요": "Paste the whole address", "로그인 뒤에 열린 주소가 아니에요": "That is not the address the sign-in ended on", "로그인하지 못했어요": "Could not sign in", "로그인했지만 저장된 토큰이 없어요": "Signed in, but no tokens were stored",
+  "설치된 Pi 에서 로그인 기능을 찾지 못했어요. Pi 가 바뀌었다면 까치도 맞춰 고쳐야 해요": "The installed Pi has no sign-in Kkachi can use. If Pi changed, Kkachi needs updating to match", "주소로 붙인 서버가 아니에요": "That server was not added by its address",
   // tools
   "까치가 집의 기기나 다른 서비스를 다룰 때 쓰는 도구예요. MCP 서버로 붙여요.": "Tools Kkachi uses for things in the home and other services. They come as MCP servers.",
   "기본": "Built in", "추가한 것": "Added", "추가하기": "Add", "추가하거나 바꾼 도구는 다음 말부터 써요. 기기에 대고 한 말에도 같은 도구를 써요.": "Added or changed tools are used from the next message, and for what is said to devices too.",
-  "노트": "Notes", "꺼 둠": "Off", "연결됨. 도구 {n}개": "Connected. {n} tools", "로그인이 필요해요": "Needs a sign-in", "연결하지 못했어요. {why}": "Could not connect. {why}", "응답이 없어요": "Not answering",
+  "노트": "Notes", "꺼 둠": "Off", "연결됨. 도구 {n}개": "Connected. {n} tools", "로그인됨. 도구 {n}개": "Signed in. {n} tools", "로그인이 필요해요": "Needs a sign-in", "연결하지 못했어요. {why}": "Could not connect. {why}", "응답이 없어요": "Not answering",
   "로그인": "Sign in", "{name} 삭제": "Delete {name}", "{name} 쓰기": "Use {name}", "추가": "Add", "직접 추가": "Add your own", "주소나 실행 명령으로 다른 MCP 서버를 붙여요": "Any other MCP server, by its address or command",
   "어디서 받나요?": "Where do I get it?", "자세히": "More", "확인하지 못했어요": "Could not check", "'{name}' 도구를 삭제할까요?": "Delete '{name}'?", "삭제했어요": "Deleted",
   "추가했어요. 다음 말부터 써요": "Added. Used from the next message", "없으면 비워 두세요": "Leave empty if none", "붙이는 방법": "How", "토큰": "Token",
@@ -191,7 +192,8 @@ function t(ko, vars) {
 if (LANG === "en") {
   const SKIP = ".you, .md, .think-text, .tool-line, .chip, .conv .name, .user-code, .url, [translate=no]";
   const ATTRS = ["aria-label", "placeholder", "title", "alt"];
-  const swap = (s) => { const k = s.trim(); return k && EN[k] !== undefined ? s.replace(k, EN[k]) : null; };
+  // nothing to swap when the English is the same ("Google Gmail"): writing it back is a mutation, seen again, forever
+  const swap = (s) => { const k = s.trim(); return k && EN[k] !== undefined && EN[k] !== k ? s.replace(k, EN[k]) : null; };
   const doText = (n) => { const p = n.parentElement; if (p && !p.closest(SKIP)) { const s = swap(n.data); if (s !== null) n.data = s; } };
   const doEl = (el) => {
     if (el.closest(SKIP)) return;
