@@ -1,7 +1,10 @@
-// 홈's calendar widget: the events of the next days from an iCal (ICS) address the user pasted (Google
-// Calendar's secret address in iCal format, Apple's or Outlook's published one), read by Kkachi's server.
+// 홈's calendar widget: the events of the next days from Google Calendar through the Google sign-in
+// (src/google-calendar.ts), or from an iCal (ICS) address the user pasted (Google Calendar's secret address
+// in iCal format, Apple's or Outlook's published one), read by Kkachi's server.
 // Read only. Repeating events are expanded for the common rules (RRULE FREQ DAILY/WEEKLY/MONTHLY/YEARLY
 // with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY), with EXDATE and moved occurrences (RECURRENCE-ID).
+
+import { googleEvents, googleSignIn } from "./google-calendar";
 
 export type CalEvent = { title: string; start: string; end: string; allDay: boolean; location?: string };
 
@@ -161,8 +164,13 @@ export function eventsIn(ics: string, from: number, to: number, tz: string): Cal
       if (t >= to) break;
     }
   }
+  return soonest(out, tz);
+}
+
+/** Soonest first (an all-day event from midnight in the zone, before a timed one at that time), at most 100. */
+function soonest(events: CalEvent[], tz: string): CalEvent[] {
   const at = (e: CalEvent) => (e.allDay ? instant(wallOfDay(Date.parse(e.start), { y: 0, m: 0, d: 0, h: 0, mi: 0, s: 0 }), tz) : Date.parse(e.start));
-  return out.sort((a, b) => at(a) - at(b) || Number(b.allDay) - Number(a.allDay)).slice(0, 100);
+  return events.sort((a, b) => at(a) - at(b) || Number(b.allDay) - Number(a.allDay)).slice(0, 100);
 }
 
 // The address as pasted: webcal:// is https:// for fetch.
@@ -171,6 +179,9 @@ export const validIcsUrl = (url: string) => /^(https?|webcal):\/\/[^\s]+$/i.test
 
 const DAYS = 8; // today and the week after it
 let cache: { url: string; at: number; text: string } | null = null;
+let googleCache: { key: string; from: number; at: number; events: CalEvent[] } | null = null;
+// Read again after 10 minutes, or after a minute when wanted fresh (홈 pulled down to refresh).
+const old = (at: number, now: number, fresh: boolean) => now - at > (fresh ? 60_000 : 10 * 60_000);
 
 /** Midnight today in a zone, as an instant. */
 export function todayStart(now: number, tz: string): number {
@@ -178,10 +189,9 @@ export function todayStart(now: number, tz: string): number {
   return instant({ y: local.getUTCFullYear(), m: local.getUTCMonth() + 1, d: local.getUTCDate(), h: 0, mi: 0, s: 0 }, tz);
 }
 
-/** Today's and the next days' events from the address, read again after 10 minutes, or after a minute when
- * they are wanted fresh (홈 pulled down to refresh). */
+/** Today's and the next days' events from the address. */
 export async function upcoming(url: string, tz: string, now = Date.now(), fresh = false): Promise<CalEvent[]> {
-  if (!cache || cache.url !== url || now - cache.at > (fresh ? 60_000 : 10 * 60_000)) {
+  if (!cache || cache.url !== url || old(cache.at, now, fresh)) {
     const r = await fetch(icsUrl(url), { signal: AbortSignal.timeout(10_000), headers: { Accept: "text/calendar" } });
     if (!r.ok) throw new Error(`calendar ${r.status}`);
     const text = await r.text();
@@ -190,4 +200,23 @@ export async function upcoming(url: string, tz: string, now = Date.now(), fresh 
   }
   const from = todayStart(now, tz);
   return eventsIn(cache.text, from, from + DAYS * dayMs + 3_600_000, tz); // an hour more: a DST day is 25 hours
+}
+
+export type CalendarSource = "google" | "ical";
+export type CalendarChoice = { source: CalendarSource; url: string; googleCalendars: string[] }; // src/settings.ts
+
+/** What 홈's calendar shows: Google Calendar when chosen and signed in, else the iCal address (when Google is
+ * chosen but signed out too), else nothing. `source`: the one read. */
+export async function calendarEvents(c: CalendarChoice, agentDir: string, tz: string, now = Date.now(), fresh = false): Promise<{ connected: boolean; source: CalendarSource | null; events: CalEvent[] }> {
+  const google = c.source === "google" ? googleSignIn(agentDir) : null;
+  if (google) {
+    const from = todayStart(now, tz), key = c.googleCalendars.join("\n");
+    if (!googleCache || googleCache.key !== key || googleCache.from !== from || old(googleCache.at, now, fresh)) {
+      const events = await googleEvents(google, c.googleCalendars, from, from + DAYS * dayMs + 3_600_000, now);
+      googleCache = { key, from, at: now, events: soonest(events, tz) };
+    }
+    return { connected: true, source: "google", events: googleCache.events };
+  }
+  if (c.url) return { connected: true, source: "ical", events: await upcoming(c.url, tz, now, fresh) };
+  return { connected: false, source: null, events: [] };
 }

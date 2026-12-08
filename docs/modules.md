@@ -25,7 +25,7 @@
 | `bus.ts`, `inbox.ts`, `feed.ts` | 입력 버스. 기기의 입력을 id 하나당 한 번, 60초 안에만 접수하고, 까치 홈 대화의 한 턴으로 답해 그 기기로 보내고 폰 피드에도 올린다. [bus.md](bus.md) |
 | `agent-dir.ts`, `accounts.ts`, `mcp-servers.ts`, `mcp-login.ts` | 까치 자신의 Pi 설정(`data/agent`). 사용자의 `~/.pi/agent` 와 따로다. 계정(구독 로그인과 API 키, `auth.json`; Groq 처럼 까치가 직접 쓰는 키는 `keys.json`)과 까치 홈에서 붙인 MCP 서버(`mcp.json`, Pi 의 MCP 기능이 연결. OAuth 로그인은 `pi mcp login` 을 띄우고 폰에서 붙여 넣은 돌아올 주소를 서버에서 대신 연다), 웹 검색 패키지 하나. Pi 는 `PI_CODING_AGENT_DIR` 로 여기를 쓰고 사용자 스킬은 읽지 않는다 |
 | `conversations.ts` | 까치 홈의 대화들. Pi 세션 파일(`data/pi-sessions`)에서 목록과 내용을 읽는다. 대화 탭의 지난 대화, 앱을 다시 열 때의 대화 |
-| `calendar.ts`, `weather.ts` | 홈의 일정과 날씨 위젯(`/api/calendar`, `/api/weather`). 일정은 사용자가 넣은 iCal 주소를 읽어 반복 일정까지 펼치고, 날씨는 Open-Meteo 에 묻는다. 설정은 `settings.json` 의 `calendarUrl`, `place` |
+| `calendar.ts`, `weather.ts` | 홈의 일정과 날씨 위젯(`/api/calendar`, `/api/weather`). 일정은 Google 로그인으로 Google 캘린더를 읽거나(`google-calendar.ts`) 사용자가 넣은 iCal 주소를 읽어 반복 일정까지 펼치고, 날씨는 Open-Meteo 에 묻는다. 설정은 `settings.json` 의 `calendarSource`, `calendarUrl`, `googleCalendars`, `place` |
 | `notes.ts` | 노트 탭과 홈. memory 레포의 노트를 읽는다(`/api/notes`, `/api/note`, `/api/notes/graph`): 목록, 검색, 노트 하나와 그 백링크, 태그와 주제(놓인 폴더), 노트 사이 링크의 그래프. git 이 아는 `.md` 만 보이고 `AGENTS.md`, `README.md`, `vocabulary.md` 는 빠진다. 메모(`/api/notes/memo`)는 여기서 `inbox/` 노트로 만들고, 쓰기와 커밋은 memory 서비스의 `memory_write` 가 한다 |
 | `mcp-bridge.ts`, `services.ts` | `kkachi.mcp.json` 을 읽어 서버 목록과 에이전트별 허용 도구를 정한다. Pi 를 띄울 때 `tools/list` 로 도구를 받아 넘긴다. `command` 가 있는 서버는 core 가 띄우고 멈추면 다시 띄우며, `routes` 는 core 주소에서 중계한다 |
 | `memory.ts` | memory 서비스의 `git_*` 도구를 부른다. 턴 전 sync, 턴 끝 checkpoint, 사서와 대화 정리의 작업 사본 |

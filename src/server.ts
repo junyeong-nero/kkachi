@@ -20,7 +20,8 @@ import { routeFor, startServices } from "./services";
 import { ensureSpeechServers } from "./speech-servers";
 import { callTool, connections } from "./mcp-bridge";
 import { listNotes, memoNote, noteGraph, notePaths, readNote, searchNotes } from "./notes";
-import { upcoming } from "./calendar";
+import { calendarEvents } from "./calendar";
+import { googleCalendars, googleSignIn } from "./google-calendar";
 import { forecast, places } from "./weather";
 
 // Settings, 노트: where the notes are pushed, when the repo has an upstream (github.com/me/notes), else null.
@@ -140,8 +141,14 @@ Bun.serve({
         if (pathname === "/api/weather") return Response.json(await forecast(settings().place, config.timeZone, settings().lang, Date.now(), new URL(req.url).searchParams.get("fresh") === "1"));
         if (pathname === "/api/weather/places") return Response.json({ places: await places(new URL(req.url).searchParams.get("q") ?? "", settings().lang) });
         if (pathname === "/api/calendar") {
-          const url = settings().calendarUrl;
-          return Response.json({ connected: !!url, events: url ? await upcoming(url, config.timeZone, Date.now(), new URL(req.url).searchParams.get("fresh") === "1") : [] });
+          const s = settings(), choice = { source: s.calendarSource, url: s.calendarUrl, googleCalendars: s.googleCalendars };
+          return Response.json(await calendarEvents(choice, config.agentDir, config.timeZone, Date.now(), new URL(req.url).searchParams.get("fresh") === "1"));
+        }
+        // 설정 › 위젯: whether Google Calendar can be read (signed in in 계정), and its calendars to choose from
+        // (calendars null: signed in, but Google did not answer)
+        if (pathname === "/api/calendar/google") {
+          const google = googleSignIn(config.agentDir);
+          return Response.json({ signedIn: !!google, calendars: google ? await googleCalendars(google).catch((err) => { console.error(pathname, err); return null; }) : [] });
         }
         if (pathname === "/api/note") {
           const note = readNote(config.memoryDir, new URL(req.url).searchParams.get("path") ?? "");

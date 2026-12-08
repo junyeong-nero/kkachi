@@ -1,6 +1,11 @@
-// 홈's calendar widget (src/calendar.ts): events of the next days from an iCal address, repeating ones too.
-import { expect, test } from "bun:test";
-import { eventsIn, icsUrl, todayStart, upcoming } from "../src/calendar";
+// 홈's calendar widget (src/calendar.ts): events of the next days from an iCal address, repeating ones too,
+// or from Google Calendar through the Google sign-in (src/google-calendar.ts).
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { calendarEvents, eventsIn, icsUrl, todayStart, upcoming } from "../src/calendar";
+import { googleCalendars, googleSignIn } from "../src/google-calendar";
 
 const TZ = "Asia/Seoul";
 // a line starting with a space continues the one before (folding)
@@ -75,4 +80,142 @@ test("the calendar is read again after 10 minutes, or after a minute when wanted
 
 test("webcal addresses are fetched over https", () => {
   expect(icsUrl(" webcal://p01-calendars.icloud.com/x.ics ")).toBe("https://p01-calendars.icloud.com/x.ics");
+});
+
+// ---- Google Calendar through the Google sign-in (src/google-calendar.ts): Pi's tokens, only read
+const GURL = "https://calendarmcp.googleapis.com/mcp/v1";
+const dirs: string[] = [];
+afterAll(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
+// Kkachi's agent dir as Pi leaves it: the google-calendar server, and its tokens when signed in
+function agentDir(state: object | null) {
+  const dir = mkdtempSync(join(tmpdir(), "kkachi-gcal-"));
+  dirs.push(dir);
+  writeFileSync(join(dir, "mcp.json"), JSON.stringify({ mcpServers: { "google-calendar": { url: GURL, oauth: { clientId: "cid", clientSecret: "csecret" }, kkachi: "google" } } }));
+  if (state) writeFileSync(join(dir, "mcp-auth.json"), JSON.stringify({ [`mcp__google_calendar|${GURL}`]: state }));
+  return dir;
+}
+const signedIn = (access: string, refresh: string, expireAt: number) => agentDir({ tokens: { access_token: access, refresh_token: refresh, expires_in: 3599, token_type: "Bearer" }, tokensExpireAt: expireAt });
+// Google as fetch answers it: the token endpoint (always "minted"), the calendar list and each calendar's
+// events for the access tokens in `good`, and an iCal address
+function google(good: string[]) {
+  const calls: { url: string; auth: string | null; body?: string }[] = [];
+  const fake = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input), auth = new Headers(init?.headers).get("authorization");
+    calls.push({ url, auth, body: init?.body ? String(init.body) : undefined });
+    if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "minted", expires_in: 3599, token_type: "Bearer" });
+    if (url.endsWith(".ics")) return new Response(cal("DTSTART:20261207T050000Z\nDTEND:20261207T060000Z\nSUMMARY:iCal 점심"));
+    if (!good.includes(auth?.replace("Bearer ", "") ?? "")) return new Response("", { status: 401 });
+    if (url.includes("/users/me/calendarList")) return Response.json({ items: LIST });
+    const id = decodeURIComponent(url.match(/\/calendars\/([^/]+)\/events\?/)?.[1] ?? "");
+    return EVENTS[id] ? Response.json({ items: EVENTS[id] }) : new Response("", { status: 404 });
+  }) as unknown as typeof fetch;
+  return { calls, fake };
+}
+async function withFetch<T>(f: typeof fetch, run: () => Promise<T>): Promise<T> {
+  const real = globalThis.fetch;
+  globalThis.fetch = f;
+  try { return await run(); } finally { globalThis.fetch = real; }
+}
+const LIST = [
+  { id: "family@group.calendar.google.com", summary: "가족", selected: true },
+  { id: "me@gmail.com", summary: "me@gmail.com", primary: true, selected: true },
+  { id: "holidays@group.v.calendar.google.com", summary: "공휴일" }, // not shown in Google Calendar
+];
+const EVENTS: Record<string, object[]> = {
+  "me@gmail.com": [
+    { id: "a", iCalUID: "a@google.com", summary: "구미 대게집 회식", location: "구미", start: { dateTime: "2026-12-09T19:00:00+09:00" }, end: { dateTime: "2026-12-09T21:00:00+09:00" } },
+    { id: "b", iCalUID: "b@google.com", summary: "출장", start: { date: "2026-12-10" }, end: { date: "2026-12-12" } },
+    { id: "c", status: "cancelled", start: { dateTime: "2026-12-08T10:00:00+09:00" }, end: { dateTime: "2026-12-08T11:00:00+09:00" } },
+  ],
+  "family@group.calendar.google.com": [
+    { id: "x", iCalUID: "a@google.com", summary: "구미 대게집 회식", start: { dateTime: "2026-12-09T19:00:00+09:00" }, end: { dateTime: "2026-12-09T21:00:00+09:00" } }, // the same invitation
+    { id: "d", iCalUID: "d@google.com", summary: " ", start: { dateTime: "2026-12-08T09:00:00Z" }, end: { dateTime: "2026-12-08T09:30:00Z" } },
+  ],
+  "holidays@group.v.calendar.google.com": [{ id: "h", summary: "공휴일", start: { date: "2026-12-08" }, end: { date: "2026-12-09" } }],
+};
+const shown = { source: "google" as const, url: "", googleCalendars: [] };
+
+test("Google Calendar: the calendars shown in Google Calendar, with Pi's token, as iCal's events are", async () => {
+  const t0 = Date.parse("2026-12-07T03:00:00Z"), dir = signedIn("pi-token", "r1", t0 + 30 * 60_000);
+  const g = google(["pi-token"]);
+  const got = await withFetch(g.fake, () => calendarEvents({ ...shown, url: "https://example.com/not-read.ics" }, dir, TZ, t0));
+  expect(got).toEqual({
+    connected: true, source: "google", events: [
+      { title: "(제목 없음)", start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T09:30:00.000Z", allDay: false },
+      { title: "구미 대게집 회식", start: "2026-12-09T10:00:00.000Z", end: "2026-12-09T12:00:00.000Z", allDay: false, location: "구미" },
+      { title: "출장", start: "2026-12-10", end: "2026-12-12", allDay: true },
+    ],
+  });
+  expect(g.calls.every((c) => c.auth === "Bearer pi-token")).toBe(true);
+  expect(g.calls.some((c) => c.url.includes("oauth2") || c.url.includes("holidays") || c.url.endsWith(".ics"))).toBe(false);
+  const q = new URL(g.calls.find((c) => c.url.includes("/events?"))!.url).searchParams;
+  expect([q.get("timeMin"), q.get("timeMax"), q.get("singleEvents")]).toEqual(["2026-12-06T15:00:00.000Z", "2026-12-14T16:00:00.000Z", "true"]);
+  // read again after 10 minutes, or after a minute when wanted fresh, as an iCal address is
+  await withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0 + 90_000));
+  expect(g.calls.length).toBe(3);
+  await withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0 + 90_000, true));
+  expect(g.calls.length).toBe(6);
+  // calendars chosen: only those, without the list
+  const chosen = await withFetch(g.fake, () => calendarEvents({ ...shown, googleCalendars: ["holidays@group.v.calendar.google.com"] }, dir, TZ, t0));
+  expect(chosen.events).toEqual([{ title: "공휴일", start: "2026-12-08", end: "2026-12-09", allDay: true }]);
+  expect(g.calls.length).toBe(7);
+  // 설정 › 위젯's list to choose from, the main calendar first
+  expect(await withFetch(g.fake, () => googleCalendars(googleSignIn(dir)!, t0))).toEqual([
+    { id: "me@gmail.com", name: "me@gmail.com", shown: true },
+    { id: "family@group.calendar.google.com", name: "가족", shown: true },
+    { id: "holidays@group.v.calendar.google.com", name: "공휴일", shown: false },
+  ]);
+});
+
+test("Google Calendar: an expired token is refreshed in memory, and Pi's file is left as it was", async () => {
+  const t0 = Date.parse("2026-12-08T03:00:00Z"), dir = signedIn("old", "r2", t0 - 1000);
+  const before = readFileSync(join(dir, "mcp-auth.json"), "utf8");
+  const g = google(["minted"]), mine = { ...shown, googleCalendars: ["me@gmail.com"] };
+  const got = await withFetch(g.fake, () => calendarEvents(mine, dir, TZ, t0));
+  expect(got.events.map((e) => e.title)).toEqual(["구미 대게집 회식", "출장"]);
+  const refreshes = g.calls.filter((c) => c.url.includes("oauth2"));
+  expect(refreshes.length).toBe(1);
+  expect(Object.fromEntries(new URLSearchParams(refreshes[0].body))).toEqual({ grant_type: "refresh_token", refresh_token: "r2", client_id: "cid", client_secret: "csecret" });
+  expect(g.calls.filter((c) => !c.url.includes("oauth2")).every((c) => c.auth === "Bearer minted")).toBe(true);
+  expect(readFileSync(join(dir, "mcp-auth.json"), "utf8")).toBe(before);
+  // the token minted here is kept until it expires: no second refresh
+  await withFetch(g.fake, () => calendarEvents(mine, dir, TZ, t0 + 11 * 60_000));
+  expect(g.calls.filter((c) => c.url.includes("oauth2")).length).toBe(1);
+  expect(g.calls.length).toBe(3);
+});
+
+test("Google Calendar: a token refused before its time is replaced once, then it is an error", async () => {
+  const t0 = Date.parse("2026-12-09T03:00:00Z"), dir = signedIn("revoked", "r3", t0 + 30 * 60_000);
+  const g = google(["minted"]);
+  const got = await withFetch(g.fake, () => calendarEvents({ ...shown, googleCalendars: ["me@gmail.com"] }, dir, TZ, t0));
+  expect(got.events.length).toBe(2);
+  expect(g.calls.map((c) => (c.url.includes("oauth2") ? "token" : c.auth))).toEqual(["Bearer revoked", "token", "Bearer minted"]);
+  const never = google([]);
+  await expect(withFetch(never.fake, () => calendarEvents({ ...shown, googleCalendars: ["family@group.calendar.google.com"] }, dir, TZ, t0))).rejects.toThrow("google calendar 401");
+});
+
+test("Google Calendar: an expired token with nothing to refresh it asks for a new sign-in", async () => {
+  const t0 = Date.parse("2026-12-12T03:00:00Z"), dir = agentDir({ tokens: { access_token: "old" }, tokensExpireAt: t0 - 1000 });
+  const g = google(["old"]);
+  await expect(withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0))).rejects.toThrow("sign in again");
+  expect(g.calls).toEqual([]);
+});
+
+test("Google Calendar not signed in: the iCal address instead, or nothing", async () => {
+  const t0 = Date.parse("2026-12-07T03:00:00Z"), signedOut = agentDir(null), noTokens = agentDir({ clientInformation: {} });
+  expect(googleSignIn(signedOut)).toBeNull();
+  expect(googleSignIn(noTokens)).toBeNull();
+  const g = google(["pi-token"]);
+  const ical = await withFetch(g.fake, () => calendarEvents({ ...shown, url: "https://example.com/fallback.ics" }, noTokens, TZ, t0));
+  expect([ical.connected, ical.source, ical.events.map((e) => e.title)]).toEqual([true, "ical", ["iCal 점심"]]);
+  expect(await withFetch(g.fake, () => calendarEvents(shown, signedOut, TZ, t0))).toEqual({ connected: false, source: null, events: [] });
+  expect(g.calls.map((c) => c.url)).toEqual(["https://example.com/fallback.ics"]);
+});
+
+test("the iCal address when it is the one chosen, though Google is signed in", async () => {
+  const t0 = Date.parse("2026-12-11T03:00:00Z"), dir = signedIn("pi-token", "r4", t0 + 30 * 60_000);
+  const g = google(["pi-token"]);
+  const got = await withFetch(g.fake, () => calendarEvents({ source: "ical", url: "https://example.com/chosen.ics", googleCalendars: [] }, dir, TZ, t0));
+  expect(got.source).toBe("ical");
+  expect(g.calls.map((c) => c.url)).toEqual(["https://example.com/chosen.ics"]);
 });
