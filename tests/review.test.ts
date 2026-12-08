@@ -3,7 +3,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-setDefaultTimeout(30_000); // each test starts several Pi stand-ins; on Windows that alone takes about 5 s
+// Each test starts several Pi stand-ins and runs git a dozen times: about 5 s on Windows, over 20 s on a busy machine.
+setDefaultTimeout(60_000);
 const root = mkdtempSync(join(tmpdir(), "kkachi-test-"));
 const repo = join(root, "memory"), data = join(root, "data"), bare = join(root, "remote");
 const journal = join(data, "conversation.jsonl"), marker = join(data, "review-started");
@@ -12,7 +13,10 @@ let review: typeof import("../src/review"), turns: typeof import("../src/turn"),
 // On Windows the real Pi is a .cmd launcher, which rejects multi-line arguments; the stand-in mirrors that.
 const win = process.platform === "win32";
 // Git lives in the memory service (its own process); core reaches it through kkachi.mcp.json.
-const memoryPort = 4390 + Math.floor(Math.random() * 9), mcpConfig = join(root, "kkachi.mcp.json");
+// A port the OS has free: a fixed range met other servers on this machine (another checkout's mock),
+// and then the service could not listen while the test talked to whatever answered there.
+const memoryPort = (() => { const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() }); const p = s.port; s.stop(true); return p; })();
+const mcpConfig = join(root, "kkachi.mcp.json");
 const env = {
   KKACHI_MEMORY_DIR: repo, KKACHI_DATA_DIR: data, KKACHI_PI_BIN: join(root, win ? "pi.cmd" : "pi"),
   KKACHI_MCP_CONFIG: mcpConfig, KKACHI_MEMORY_PORT: String(memoryPort), KKACHI_INTERNAL_TOKEN: "test-internal-token",
@@ -25,8 +29,10 @@ function git(cwd: string, ...args: string[]) {
   if (p.exitCode) throw Error(p.stderr.toString());
   return p.stdout.toString().trim();
 }
+// A review, then the librarian: two Pi runs and a dozen git runs, so 5 s was too short on Windows. 40 s stays
+// under the test timeout, so a miss fails here instead of cutting off a test that keeps running.
 async function until(f: () => boolean) {
-  for (let i = 0; i < 250; i++) { if (f()) return; await Bun.sleep(20); }
+  for (const end = Date.now() + 40_000; Date.now() < end; await Bun.sleep(20)) if (f()) return;
   throw new Error("timed out waiting for review");
 }
 function enqueue(user: string) { review.recordTurn({ t: new Date().toISOString(), user, reply: "", saved: [] }); }
@@ -51,8 +57,15 @@ beforeAll(async () => {
     copyFileSync(join(import.meta.dir, "fixtures/review-pi.mjs"), env.KKACHI_PI_BIN); chmodSync(env.KKACHI_PI_BIN, 0o700);
   }
   writeFileSync(mcpConfig, JSON.stringify({ servers: { memory: { url: `http://127.0.0.1:${memoryPort}/mcp` } } }));
-  memoryService = Bun.spawn([process.execPath, join(import.meta.dir, "..", "services", "memory", "server.ts")], { env: { ...process.env }, stdout: "ignore", stderr: "inherit" });
-  for (let i = 0; i < 100; i++) { try { await fetch(`http://127.0.0.1:${memoryPort}/mcp`, { method: "POST", body: "{}" }); break; } catch { await Bun.sleep(100); } }
+  memoryService = Bun.spawn([process.execPath, join(import.meta.dir, "..", "services", "memory", "server.ts")], { env: { ...process.env }, stdout: "pipe", stderr: "inherit" });
+  // Ready when it says it listens; if it exits first (port taken), fail here rather than test someone else's server.
+  const stdout = memoryService.stdout as ReadableStream<Uint8Array>, reader = stdout.getReader(), decoder = new TextDecoder();
+  for (let out = ""; !out.includes("listening");) {
+    const { value, done } = await reader.read();
+    if (done) throw new Error(`memory service exited (${await memoryService.exited}) before listening`);
+    out += decoder.decode(value, { stream: true });
+  }
+  void (async () => { while (!(await reader.read()).done); })(); // keep reading its log so it never blocks on a full pipe
   review = await import("../src/review"); turns = await import("../src/turn"); library = await import("../src/librarian");
 });
 afterEach(async () => {
@@ -105,7 +118,7 @@ test("an interrupted search reaches idle review without a save request; an uncha
     await review.cancelReview(); await library.tidyIdle();
   }
   expect(git(bare, "rev-list", "--count", "main", "--", "search.md")).toBe("1");
-});
+}, 120_000); // two turns and two reviews
 
 test("reject edits to repo rules and keep the batch for retry", async () => {
   writeFileSync(join(data, "invalid"), "");
