@@ -331,13 +331,12 @@ function press(w) {
   // while they shake, a tap (not a drag) opens 위젯 편집, as on an iPhone
   w.addEventListener("click", (e) => { if (dashEditing && !dragged && !e.target.closest("button")) openWidgetEdit(w.item.id); });
   w.addEventListener("pointermove", (e) => {
-    if (!start || e.pointerId !== start.id) return;
+    if (!start || drag || e.pointerId !== start.id) return; // dragged, dragging() follows the pointer itself
     const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
     if (timer) { if (moved > 8) { clearTimeout(timer); timer = 0; start = null; } return; } // a scroll, not a hold
-    if (dashEditing && !drag && moved > 6) { drag = dragging(w, e, start); dragged = true; }
-    drag?.move(e);
+    if (dashEditing && moved > 6) { drag = dragged = true; dragging(w, e, start, () => (drag = false)); }
   });
-  const end = () => { clearTimeout(timer); timer = 0; drag?.drop(); drag = null; start = null; };
+  const end = () => { clearTimeout(timer); timer = 0; start = null; };
   w.addEventListener("pointerup", end);
   w.addEventListener("pointercancel", end);
   w.addEventListener("touchmove", (e) => { if (dashEditing) e.preventDefault(); }, { passive: false }); // while they shake, a finger moves a widget, not the page
@@ -451,12 +450,42 @@ function openWidgetEdit(id) {
   drawOptions(first);
   d.showModal();
 }
-// The widget follows the finger; the one under it makes room (it moves before or after it), and near the
-// top or bottom of the screen the page scrolls.
-function dragging(w, e, start) {
+// Where each widget sits, as the grid lays them out (index.html: grid-auto-flow dense): in order, each in the
+// first cells from the top left where it fits. { r, c, w, h } in cells.
+const SPAN = { small: [1, 1], wide: [2, 1], large: [2, 2] };
+function gridSlots(sizes, cols) {
+  const taken = [], free = (r, c, w, h) => { for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (taken[y]?.[x]) return false; return true; };
+  return sizes.map((size) => {
+    const [w, h] = SPAN[size];
+    for (let r = 0; ; r++) for (let c = 0; c + w <= cols; c++) if (free(r, c, w, h)) {
+      for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) (taken[y] ??= [])[x] = true;
+      return { r, c, w, h };
+    }
+  });
+}
+// Widgets that moved in the grid glide there from where they were (rects: where each was on screen); lift:
+// the scale it had held up, over the others as it lands.
+function glide(rects, lift = "") {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const [n, was] of rects) {
+    const now = n.getBoundingClientRect(), dx = was.left + was.width / 2 - (now.left + now.width / 2), dy = was.top + was.height / 2 - (now.top + now.height / 2);
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    const up = lift ? [{ scale: lift, zIndex: 3 }, { zIndex: 3 }] : [{}, {}];
+    n.animate([{ transform: `translate(${dx}px, ${dy}px)`, ...up[0] }, { transform: "none", ...up[1] }], { duration: 240, easing: "cubic-bezier(.32, .72, 0, 1)", id: "glide" });
+  }
+}
+const stopGlide = (n) => n.getAnimations().forEach((a) => a.id === "glide" && a.cancel());
+
+// The widget follows the finger, and the others make room: it takes the place in the order that puts its
+// cells under the finger (or nearest it), worked out from the layout rather than moved and measured, so it
+// cannot swing between two orders. Near the top or bottom of the screen the page scrolls. The pointer is
+// followed on the document: moving the widget in the grid loses its pointer capture, and the finger may
+// outrun it or be lifted over the tab bar. done: called once it is let go.
+function dragging(w, e, start, done) {
   const grid = $("dash-grid"), scroller = $("dash");
+  stopGlide(w); // picked up again as it lands
   const r = w.getBoundingClientRect(), grab = { x: start.x - r.left, y: start.y - r.top };
-  let px = e.clientX, py = e.clientY, last = null, raf = 0;
+  let px = e.clientX, py = e.clientY, raf = 0;
   w.classList.add("dragging");
   try { w.setPointerCapture(e.pointerId); } catch {}
   const place = () => {
@@ -465,12 +494,23 @@ function dragging(w, e, start) {
     w.style.transform = `translate(${px - grab.x - n.left}px, ${py - grab.y - n.top}px)`;
   };
   const reorder = () => {
-    const target = document.elementsFromPoint(px, py).map((n) => n.closest(".w")).find((x) => x && x !== w && x.parentElement === grid);
-    if (!target) { last = null; return; }
-    if (target === last) return; // it just moved: wait for the finger to reach another
-    last = target;
-    const items = [...grid.children];
-    if (items.indexOf(w) < items.indexOf(target)) target.after(w); else target.before(w);
+    const others = [...grid.children].filter((x) => x !== w), now = [...grid.children].indexOf(w);
+    const g = grid.getBoundingClientRect(), css = getComputedStyle(grid), gap = parseFloat(css.columnGap);
+    const cols = css.gridTemplateColumns.split(" ").length, cell = (g.width - gap * (cols - 1)) / cols, row = parseFloat(css.gridAutoRows);
+    const off = (i) => { // how far the finger is from the widget's cells with it at i in the order
+      const sizes = others.map((x) => x.item.size);
+      sizes.splice(i, 0, w.item.size);
+      const s = gridSlots(sizes, cols)[i], left = g.left + s.c * (cell + gap), top = g.top + s.r * (row + gap);
+      return Math.hypot(Math.max(left - px, 0, px - (left + s.w * cell + (s.w - 1) * gap)), Math.max(top - py, 0, py - (top + s.h * row + (s.h - 1) * gap)));
+    };
+    const here = off(now);
+    if (!here) return;
+    let best = now, bestOff = here;
+    for (let i = 0; i <= others.length; i++) { const d = off(i); if (d < bestOff) { best = i; bestOff = d; } }
+    if (best === now || (bestOff && bestOff > here - 16)) return; // under the finger, or clearly nearer: not for a tremble
+    const was = others.map((n) => { const b = n.getBoundingClientRect(); stopGlide(n); return [n, b]; });
+    if (best < others.length) others[best].before(w); else grid.append(w);
+    glide(was);
   };
   const tick = () => {
     const b = scroller.getBoundingClientRect(), v = py < b.top + 70 ? -8 : py > b.bottom - 70 ? 8 : 0;
@@ -479,14 +519,20 @@ function dragging(w, e, start) {
   };
   raf = requestAnimationFrame(tick);
   place();
-  return {
-    move(e) { px = e.clientX; py = e.clientY; reorder(); place(); },
-    drop() {
-      cancelAnimationFrame(raf);
-      w.classList.remove("dragging"); w.style.transform = "";
-      saveDash([...grid.children].map((x) => x.item));
-    },
+  const follow = (e) => { if (e.pointerId === start.id) { px = e.clientX; py = e.clientY; reorder(); place(); } };
+  const drop = (e) => {
+    if (e.pointerId !== start.id) return;
+    for (const [type, f] of on) document.removeEventListener(type, f, true);
+    cancelAnimationFrame(raf);
+    const held = w.getBoundingClientRect(), scale = getComputedStyle(w).scale;
+    w.classList.remove("dragging"); w.style.transform = "";
+    glide([[w, held]], scale); // from the finger into its place
+    saveDash([...grid.children].map((x) => x.item));
+    swallowClick = true; // the click a mouse makes as it is let go, maybe outside the widget, is not a tap
+    done();
   };
+  const on = [["pointermove", follow], ["pointerup", drop], ["pointercancel", drop]];
+  for (const [type, f] of on) document.addEventListener(type, f, true);
 }
 
 // ---- what each widget shows: { key (redrawn when it changes), body, open (a tap), cls } ----
