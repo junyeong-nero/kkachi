@@ -258,8 +258,8 @@ Bun.serve({
       // 대화's 대화 삭제 and its 되돌리기 (src/conversations.ts). The one going on is left first: Pi starts a new one.
       if (req.method === "POST" && (pathname === "/api/conversation/delete" || pathname === "/api/conversation/restore")) {
         const id = String((await req.json().catch(() => ({})))?.id ?? "");
-        if (pathname.endsWith("/restore")) {
-          if (!putBack(SESSIONS, id)) return new Response("no such conversation", { status: 404 });
+        if (pathname.endsWith("/restore")) { // refused with why, in words the app shows (as the calendar's are)
+          if (!putBack(SESSIONS, id)) return Response.json({ error: "이미 지워져서 되돌릴 수 없어요" }, { status: 404 });
         } else {
           if (!fileOf(SESSIONS, id)) return new Response("no such conversation", { status: 404 });
           if (id === await currentId()) await newConversation();
@@ -273,7 +273,7 @@ Bun.serve({
       // the memory service at once, as its own commit; the librarian sorts it on its next tidy.
       if (req.method === "POST" && pathname === "/api/notes/memo") {
         const text = String((await req.json().catch(() => ({})))?.text ?? "").trim();
-        if (!text || text.length > 20_000) return Response.json({ error: "empty or too long" }, { status: 400 });
+        if (!text || text.length > 20_000) return Response.json({ error: text ? "메모가 너무 길어요" : "메모가 비어 있어요" }, { status: 400 });
         const { path, content } = memoNote(text, new Date(), config.timeZone, notePaths(config.memoryDir));
         const made = await callTool("memory", "memory_write", { path, content, summary: `메모: ${text.split("\n")[0].slice(0, 60)}` });
         memos.set(path, made.match(/\(commit (\w+)\)/)?.[1] ?? "");
@@ -281,13 +281,16 @@ Bun.serve({
         return Response.json({ path });
       }
       // 되돌리기 after it: the memo's commit is reverted, as "forget that" reverts a turn's (memory_undo), while it is
-      // still the last thing saved. After anything else, undoing would take that back instead: refused.
+      // still the last thing saved. After anything else, undoing would take that back instead: refused, with why
+      // in words the app shows.
       if (req.method === "POST" && pathname === "/api/notes/memo/undo") {
         const path = String((await req.json().catch(() => ({})))?.path ?? ""), commit = memos.get(path);
-        if (!commit) return Response.json({ error: "no such memo" }, { status: 404 });
-        memos.delete(path);
-        if (!(await memory.head()).startsWith(commit)) return Response.json({ error: "the notes have changed since" }, { status: 409 });
-        await callTool("memory", "memory_undo");
+        if (!commit) return Response.json({ error: "되돌릴 메모가 없어요" }, { status: 404 });
+        memos.delete(path); // once: a second 되돌리기 for it finds nothing
+        try {
+          if (!(await memory.head()).startsWith(commit)) return Response.json({ error: "그 뒤에 노트가 바뀌어서 되돌릴 수 없어요" }, { status: 409 });
+          await callTool("memory", "memory_undo");
+        } catch (err) { memos.set(path, commit); throw err; } // the notes' service did not answer: it can be tried again
         log("memo_undo", { path });
         return Response.json({ path });
       }

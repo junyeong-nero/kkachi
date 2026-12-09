@@ -27,12 +27,14 @@ registerWidget({
   sizes: ["wide", "large", "small"], multi: true,
   options: { view: { name: "보기", choices: { body: "본문", outline: "목차" }, sizes: ["wide", "large"] } },
   add: { label: "노트 고르기", go: () => showTab("notes") },
-  load: ({ path }) => (path ? fetch(`/api/note?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null)),
+  // false: no such note now (404), which is not the same as one that could not be read (null)
+  load: ({ path }) => (path ? fetch(`/api/note?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? r.json() : r.status === 404 ? false : null)) : Promise.resolve(null)),
   render(size, item) {
     const path = item.config?.path, n = path ? dash.items[item.id] : null;
     if (!path) return { key: "none", body: [wLabel("note"), wFill(), wText("w-sub", "노트를 고르면 여기 보여요")] }; // its preview in 위젯 추가
     if (n === undefined) return { key: "loading", body: [wLabel("note", noteName(path)), wText("w-sub w-empty", "불러오는 중…")] };
-    if (!n) return { key: "gone", body: [wLabel("note"), wText("w-sub w-empty", "노트를 열지 못했어요. 옮겨졌거나 지워졌을 수 있어요")] };
+    if (n === false) return { key: "gone", body: [wLabel("note"), wText("w-sub w-empty", "노트를 열지 못했어요. 옮겨졌거나 지워졌을 수 있어요")] };
+    if (!n) return failed("note");
     const open = () => openNote(path, "home"), key = [n.title, n.updated, n.body.length, size];
     const head = [wLabel("note", `${t(shelfOf(path))} · ${day(n.updated)}`), wText("w-mid w-clip", n.title)];
     if (size === "small") return { key, open, body: [...head, wFill()] };

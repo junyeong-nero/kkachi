@@ -375,6 +375,7 @@
   .w-memo textarea::placeholder { color: var(--muted); }
   .w-memo .play { align-self: flex-end; min-height: 36px; padding: 6px 16px; }
   .w-empty { margin: auto 0; }
+  .w-again { align-self: flex-start; } /* 다시 시도 under 불러오지 못했어요 (home.js, failed) */
   /* how a widget lays out what it shows (위젯 편집): the days across with their lows muted, or down with
      each day's low to high on one scale; the next event large; the notes by shelf; a note's headings */
   .w-lo { font-style: normal; color: var(--muted); }
@@ -899,6 +900,9 @@
   @media (hover: hover) { .plain-btn:hover { background: var(--line); } }
   .plain-btn:disabled { color: var(--muted); cursor: progress; } /* waiting for the server */
   .loading { padding: 14px; font-size: var(--t-sm); color: var(--muted); }
+  /* what could not be read, where it would have been (app.js, unread): the words, and 다시 시도 at the row's end */
+  .loading.unread { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .loading.unread .play { flex: none; }
   /* signing in, entering a key, adding a tool: a form under its row */
   .flow { margin-top: 12px; padding: 16px; border-radius: var(--r-md); background: var(--surface); display: grid; gap: 14px; }
   .flow:empty { display: none; }
@@ -943,7 +947,17 @@
   #toast.act.show { pointer-events: auto; }
   #toast .undo { position: relative; flex: none; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   #toast .undo::before { content: ""; position: absolute; inset: -14px -12px; }
-  #toast:not(.show) .undo { visibility: hidden; } /* gone with it: not left for Tab to find */
+  #toast:not(.show) button { visibility: hidden; } /* gone with it: not left for Tab to find */
+  /* something that could not be done (app.js, couldNot) stays: what (600) over why, then 다시 시도 where that can work
+     now, and × to close it (the 44px each is tapped by lie side by side, not over each other). Staying, it does not
+     lie over the page's top bar (its back button, its title) as a passing notice does: it takes a row of its own
+     at the top, and the screen showing starts under it */
+  #toast.stays.show { position: static; flex: none; align-self: center; margin: 8px 16px; transform: none; }
+  #toast .undo:disabled { font-weight: 400; text-decoration: none; cursor: progress; } /* 시도 중…: trying again */
+  #toast .says { display: grid; gap: 2px; min-width: 0; line-height: 1.4; }
+  #toast .says b { font-weight: 600; }
+  #toast .close { position: relative; flex: none; width: 20px; height: 20px; margin-left: 10px; padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: inherit; font: inherit; font-size: var(--t-base); line-height: 1; cursor: pointer; }
+  #toast .close::before { content: ""; position: absolute; inset: -12px; }
   @media (prefers-reduced-motion: reduce) { #toast { translate: none; } }
   #diag { display: none; font: 11px/1.35 ui-monospace, monospace; color: var(--muted); padding: 8px 12px; max-height: 22vh; overflow: auto; white-space: pre-wrap; }
   body.debug #diag { display: block; }
@@ -973,6 +987,9 @@
 </head>
 <body data-state="idle" data-view="home">
 <div class="status-shield" aria-hidden="true"></div>
+<!-- notices (app.js: toast, couldNot). First on the page: one that stays has a row of its own at the top, and its
+     buttons are the first ones Tab reaches -->
+<div id="toast" role="status"></div>
 
 <!-- the conversation: back to 홈 as every page goes back, the transcript and the composer (app.js). The menu:
      a swipe from the left edge on a phone, beside it on a computer -->
@@ -1036,7 +1053,6 @@
     </div>
   </form>
 </footer>
-<div id="toast" role="status"></div>
 <div id="diag"></div>
 
 <!-- 설정, opened from 홈's gear -->

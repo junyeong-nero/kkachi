@@ -560,21 +560,54 @@ function encodeWav(frames, inRate, outRate) {
 // ---- settings, and 앱 다시 불러오기 under them (a home-screen web app has no reload button) ----
 $("refresh").addEventListener("click", () => location.reload());
 
-// undo: 되돌리기 beside the words, and six seconds to press it (a widget taken off, a memo saved, an event added,
-// a conversation deleted).
+// Notices, at the top of the screen (#toast). toast: for a moment; with undo, 되돌리기 beside the words and six
+// seconds to press it (a widget taken off, a memo saved, an event added, a conversation deleted).
 function toast(words, undo) {
-  const box = $("toast");
+  notice(words, undo && ["되돌리기", undo]);
+  toast.timer = setTimeout(() => $("toast").classList.remove("show"), undo ? 6000 : 1800);
+}
+// couldNot: something asked for was not done. It stays until it is closed (×), tried again or another notice
+// comes, and under what was not done it says why (whyNot). r: what home answered (post's, or a fetch's Response;
+// none when it did not answer). again: 다시 시도, offered when the same thing can work now: home did not answer or
+// failed, not when it refused.
+function couldNot(words, r, again) {
+  const says = el("span", "says"), why = whyNot(r);
+  says.append(text("b", "", words), ...(why ? [text("span", "", why)] : []));
+  notice(says, again && (!r || r.down || r.status >= 500) && ["다시 시도", again], true);
+}
+// Why: no connection, a fault of home's own, or the reason it gave for refusing (those it writes for people).
+const whyNot = (r) => (!r || r.down ? "집에 연결할 수 없어요" : r.status >= 500 ? "서버에 문제가 생겼어요" : r.error ?? "");
+function notice(words, act, stays = false) {
+  const box = $("toast"), hide = () => box.classList.remove("show");
+  clearTimeout(toast.timer);
+  box.setAttribute("role", stays ? "alert" : "status"); // a failure is said at once
   box.replaceChildren(words);
-  if (undo) box.append(button("되돌리기", () => { box.classList.remove("show"); undo(); }, "undo"));
-  box.classList.toggle("act", !!undo);
+  if (act) {
+    const b = button(act[0], async () => {
+      if (!stays) { hide(); act[1](); return; }
+      // 다시 시도: the notice stays where it is and says it is trying (for a moment at least: failing again at once,
+      // it is seen to have tried), until the answer brings another notice, or none: then it worked
+      b.disabled = true; b.textContent = t("시도 중…");
+      await sleep(300);
+      try { await act[1](); } finally { if (b.isConnected) hide(); }
+    }, "undo");
+    box.append(b);
+  }
+  if (stays) { const x = button("×", hide, "close"); x.setAttribute("aria-label", "닫기"); box.append(x); }
+  box.classList.toggle("act", !!act || stays);
+  box.classList.toggle("stays", stays); // not over the page as the others are: in a row of its own above it (index.html)
   box.classList.add("show");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => box.classList.remove("show"), undo ? 6000 : 1800);
+  if (stays) scrollDown(); // the conversation is shorter by that row: its last words stay in sight
 }
 
 let saved = null;
+// One of the server's settings, changed. Not saved, its control goes back to what is saved (drawSettings) and the
+// notice offers it again.
 async function saveSettings(patch) {
-  const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
-  if (r.ok) { saved = (await r.json()).settings; toast("저장했어요"); } else toast("저장하지 못했어요");
+  const r = await post("/api/settings", patch);
+  if (r.ok) { saved = r.settings; toast("저장했어요"); if (patch.lang) useLang(saved.lang); } // a language: the app opens again in it
+  else { drawSettings(); couldNot("저장하지 못했어요", r, async () => { if (await saveSettings(patch)) drawSettings(); }); }
+  return r.ok;
 }
 
 const rateLabel = (v) => (v === 0 ? "보통" : `${v > 0 ? "+" : ""}${v}%`);
@@ -653,7 +686,7 @@ function renderDevicePrefs() {
   // 외형's 화면: the phone's setting, or always light or dark
   for (const input of document.querySelectorAll("input[name=lang]")) {
     input.checked = input.value === LANG;
-    input.onchange = async () => { await saveSettings({ lang: input.value }); useLang(input.value); };
+    input.onchange = () => saveSettings({ lang: input.value });
   }
   for (const input of document.querySelectorAll("input[name=theme]")) {
     input.checked = input.value === theme();
@@ -698,13 +731,21 @@ function renderSums() {
 async function openSettings() {
   renderTextSize();
   renderDevicePrefs();
-  const r = await fetch("/api/settings");
-  if (!r.ok) { toast("설정을 불러오지 못했어요"); return; }
-  const { settings: s, voices, thinking, models, fallbacks, memoryRemote } = await r.json();
-  saved = s; catalog = { voices, thinking, models, memoryRemote };
+  const r = await fetch("/api/settings").catch(() => null);
+  if (!r?.ok) { couldNot("설정을 불러오지 못했어요", r, openSettings); return; }
+  const { settings, voices, thinking, models, fallbacks, memoryRemote } = await r.json();
+  saved = settings; catalog = { voices, thinking, models, fallbacks, memoryRemote };
+  drawSettings();
+  fetch("/api/speech").then((x) => x.json()).then((ready) => { speechState = ready; renderSpeech(); }).catch(() => {});
+}
+// The server's settings as their controls: when 설정 opens, and again when one could not be saved (what was chosen
+// goes back to what is saved) or was saved on a second try.
+function drawSettings() {
+  for (const input of document.querySelectorAll("input[name=lang]")) input.checked = input.value === LANG; // the app is in it until another is saved
+  if (!saved || !catalog) return;
+  const s = saved, { thinking, models, fallbacks } = catalog;
   renderNotes();
   renderSpeech();
-  fetch("/api/speech").then((x) => x.json()).then((ready) => { speechState = ready; renderSpeech(); }).catch(() => {});
 
   const rate = $("rate");
   rate.value = s.rate; $("rate-out").textContent = rateLabel(s.rate);
@@ -806,11 +847,11 @@ function renderSpeech() {
 async function preview(voice) {
   audioOut();
   stopPlayback();
+  const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "안녕하세요, 까치예요. 오늘도 반가운 소식 전해 드릴게요.", voice, rate: Number($("rate").value) }) }).catch(() => null);
   try {
-    const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "안녕하세요, 까치예요. 오늘도 반가운 소식 전해 드릴게요.", voice, rate: Number($("rate").value) }) });
-    if (!r.ok) throw new Error("tts " + r.status);
+    if (!r?.ok) throw new Error("tts " + r?.status);
     play(await ctx.decodeAudioData(await r.arrayBuffer()));
-  } catch (e) { toast("목소리를 불러오지 못했어요"); }
+  } catch (e) { couldNot("목소리를 불러오지 못했어요", r, () => preview(voice)); }
 }
 
 // ---- screens: four main pages, each a tab of the bar at the bottom (a rail at the left on a computer):
@@ -1025,7 +1066,8 @@ function renderDeviceList() {
     } else {
       const allow = text("button", "play allow", "허용");
       allow.type = "button"; allow.setAttribute("aria-label", t("{name} 허용", { name: d.name }));
-      allow.addEventListener("click", async () => { const res = await fetch(`/api/device/${d.id}/allow`, { method: "POST" }); if (res.ok) { devices = (await res.json()).devices; renderDeviceList(); } else toast("허용하지 못했어요"); });
+      const go = async () => { const r = await post(`/api/device/${d.id}/allow`); if (r.ok) { devices = r.devices; renderDeviceList(); } else couldNot("허용하지 못했어요", r, go); };
+      allow.addEventListener("click", go);
       r.append(allow);
     }
     return r;
@@ -1132,41 +1174,51 @@ function renderDevice(d) {
     x.classList.add("cap"); x.prepend(picture(c));
     if (!d.agent?.[c]) x.classList.add("off");
     else if (d.online && !works) x.classList.add("idle");
-    x.append(switchFor(!!d.agent?.[c], t("까치가 {name} {cap}을(를) 쓰기", { name: d.name, cap: t(CAN[c] ?? c).toLowerCase() }), async (on) => {
+    const flip = async (on) => {
       x.classList.toggle("off", !on);
-      const res = await fetch(`/api/device/${d.id}/agent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cap: c, open: on }) });
+      const r = await post(`/api/device/${d.id}/agent`, { cap: c, open: on });
       await sleep(SETTLE);
-      if (res.ok) devices = (await res.json()).devices; else toast("바꾸지 못했어요");
-      drawn = ""; renderPage(); // a refusal: the switch goes back
-    }));
+      if (r.ok) devices = r.devices; else couldNot("바꾸지 못했어요", r, () => flip(on));
+      drawn = ""; renderPage(); // not changed: the switch goes back
+    };
+    x.append(switchFor(!!d.agent?.[c], t("까치가 {name} {cap}을(를) 쓰기", { name: d.name, cap: t(CAN[c] ?? c).toLowerCase() }), flip));
     return x;
   }));
   parts.push(text("h2", "", "까치가 쓸 수 있는 것"), may, text("p", "note", "음성을 끄면 그 기기의 말하기 버튼이 사라져요."));
   const forget = text("button", "plain-btn danger", "이 기기 삭제");
   forget.type = "button";
-  forget.addEventListener("click", async () => {
-    if (!confirm(t("'{name}' 기기를 삭제할까요? 다시 쓰려면 그 기기에서 처음부터 다시 붙여야 해요.", { name: d.name }))) return;
-    const res = await fetch(`/api/device/${d.id}/forget`, { method: "POST" });
-    if (!res.ok) { toast("삭제하지 못했어요"); return; }
-    devices = (await res.json()).devices; reading.delete(d.id); closePage();
-  });
+  const forgetIt = async () => { // asked first; tried again, it is not asked again
+    const r = await post(`/api/device/${d.id}/forget`);
+    if (!r.ok) { couldNot("삭제하지 못했어요", r, forgetIt); return; }
+    devices = r.devices; reading.delete(d.id);
+    if (opened === d.id) closePage(); // still on its page
+  };
+  forget.addEventListener("click", () => { if (confirm(t("'{name}' 기기를 삭제할까요? 다시 쓰려면 그 기기에서 처음부터 다시 붙여야 해요.", { name: d.name }))) forgetIt(); });
   parts.push(forget);
   $("devices-body").replaceChildren(...parts);
 }
 
+// Something posted to home, and its answer: ok, its status and what it sent; down when it did not answer (whyNot).
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-  .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) })).catch(() => ({ ok: false }));
+  .then(async (r) => ({ ok: r.ok, status: r.status, ...(await r.json().catch(() => ({}))) })).catch(() => ({ ok: false, down: true }));
 const field = (label, input) => { const f = el("label", "field"); f.append(text("span", "", label), input); return f; };
 const inputOf = (type, placeholder = "", value = "") => { const i = el(type === "textarea" ? "textarea" : "input"); if (type !== "textarea") i.type = type; i.placeholder = placeholder; i.value = value; i.autocomplete = "off"; i.spellcheck = false; return i; };
 const button = (label, click, cls = "play") => { const b = text("button", cls, label); b.type = "button"; b.addEventListener("click", click); return b; };
 const actions = (...items) => { const a = el("div", "actions"); a.append(...items); return a; };
+// What could not be read, said where it would have been, with 다시 시도: pressed, 불러오는 중… for a moment and then
+// read again (failing again at once, it is seen to have tried).
+function unread(words, again) {
+  const box = el("div", "loading unread");
+  box.append(words, button("다시 시도", () => { box.className = "loading"; box.replaceChildren("불러오는 중…"); setTimeout(again, 300); }));
+  return box;
+}
 
 // ---- accounts (Settings, 계정; src/accounts.ts): signing in to a subscription or entering a key ----
 let accountList = [], flowFor = null; // flowFor: the account being connected, its form under the list
 const CONNECTED = { subscription: "구독으로 연결됨", key: "API 키로 연결됨", env: "서버 설정으로 연결됨" };
 async function loadAccounts() {
   const r = await fetch("/api/accounts").then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  if (!r) { $("accounts").replaceChildren(el("div", "loading", "불러오지 못했어요")); return; }
+  if (!r) { $("accounts").replaceChildren(unread("불러오지 못했어요", loadAccounts)); return; }
   accountList = r.accounts;
   renderAccounts();
   if (r.login && !["done", "error"].includes(r.login.step)) { flowFor = r.login.id; showLogin(r.login); } // one already going
@@ -1182,10 +1234,10 @@ function renderAccounts() {
     return r;
   }));
 }
-async function signOut(a) {
-  if (!confirm(t("{name} 연결을 해제할까요?", { name: a.name }))) return;
+async function signOut(a, sure = false) { // sure: asked already (tried again)
+  if (!sure && !confirm(t("{name} 연결을 해제할까요?", { name: a.name }))) return;
   const r = await post("/api/accounts/signout", { id: a.id });
-  if (!r.ok) { toast("해제하지 못했어요"); return; }
+  if (!r.ok) { couldNot("해제하지 못했어요", r, () => signOut(a, true)); return; }
   accountList = r.accounts; renderAccounts(); renderSums(); toast("연결을 해제했어요");
 }
 const flowBox = () => $("account-flow");
@@ -1209,7 +1261,7 @@ function keyForm(a) {
   const save = async () => {
     if (!key.value.trim()) return;
     const r = await post("/api/accounts/key", { id: a.id, key: key.value });
-    if (!r.ok) { err.textContent = "저장하지 못했어요"; err.hidden = false; return; }
+    if (!r.ok) { err.textContent = whyNot(r) || "저장하지 못했어요"; err.hidden = false; return; }
     accountList = r.accounts; closeFlow(); renderAccounts(); renderSums(); toast(t("{name} 연결했어요", { name: a.name }));
   };
   key.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
@@ -1239,7 +1291,7 @@ function showLogin(l) {
     const send = async () => {
       if (!code.value.trim()) return;
       const r = await post("/api/accounts/code", { code: code.value });
-      if (!r.ok || r.login?.step === "error") { err.textContent = t("코드가 맞지 않아요. {error}", { error: r.login?.error ?? "" }).trim(); err.hidden = false; if (r.login?.step === "error") showLogin(r.login); return; }
+      if (!r.ok || r.login?.step === "error") { err.textContent = r.down || r.status >= 500 ? whyNot(r) : t("코드가 맞지 않아요. {error}", { error: r.login?.error ?? "" }).trim(); err.hidden = false; if (r.login?.step === "error") showLogin(r.login); return; }
       showLogin(r.login);
     };
     code.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
@@ -1276,7 +1328,7 @@ const MCP_NAME = { devices: "기기", memory: "노트" };
 let mcp = null, adding = null; // adding: the suggestion (or "own") whose form is open
 async function loadMcp(fresh = false) {
   const r = await fetch(`/api/mcp${fresh ? "?fresh" : ""}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  if (!r) { for (const id of ["mcp-builtin", "mcp-added"]) $(id).replaceChildren(el("div", "loading", "불러오지 못했어요")); return; }
+  if (!r) { for (const id of ["mcp-builtin", "mcp-added"]) $(id).replaceChildren(unread("불러오지 못했어요", () => loadMcp(fresh))); return; }
   mcp = r; renderMcp(); renderSums();
 }
 // A sign-in server says signed in (Pi holds its tokens), not only connected: Google's connect without them,
@@ -1346,7 +1398,7 @@ function serviceFormFor(s) {
   const f = formWith([...parts, note], async (fail) => {
     const values = { ...Object.fromEntries(inputs.map(([k, i]) => [k, i.value])), ...Object.fromEntries(boxes.map(([k, l]) => [k, l.querySelector("input").checked ? "on" : ""])) };
     const r = await post("/api/mcp/add", { suggested: s.id, values });
-    if (!r.ok) { fail(r.error ?? "연결하지 못했어요"); return false; }
+    if (!r.ok) { fail(whyNot(r) || "연결하지 못했어요"); return false; }
     mcp.added = r.added; mcp.suggested = mcp.suggested.map((x) => (x.id === s.id ? { ...x, added: true } : x));
     serviceForm = null; renderMcp(); renderSums();
     const first = r.added.find((a) => r.names.includes(a.name) && a.state === "needs-auth");
@@ -1378,7 +1430,7 @@ async function mcpSignIn(a, where) {
       if (!back.value.trim()) return;
       panel(text("p", "note", "확인하는 중…"));
       const res = await post("/api/mcp/login/answer", { url: back.value });
-      if (!res.ok) { show(l); const e = box.querySelector(".err"); e.textContent = res.error ?? "확인하지 못했어요"; e.hidden = false; return; }
+      if (!res.ok) { show(l); const e = box.querySelector(".err"); e.textContent = whyNot(res) || "확인하지 못했어요"; e.hidden = false; return; }
       if (res.added) mcp.added = res.added;
       show(res.login);
     };
@@ -1404,7 +1456,10 @@ function waitMcp(a, show) { // signed in on this computer's own browser: no addr
 }
 async function changeTool(what, body, done) {
   const r = await post(`/api/mcp/${what}`, body);
-  if (!r.ok) { done?.(r.error ?? "바꾸지 못했어요"); if (!done) toast(r.error ?? "바꾸지 못했어요"); return false; }
+  if (!r.ok) { // said in its form (done), or as a notice with the list drawn again: a switch that did not take goes back
+    if (done) done(whyNot(r) || "바꾸지 못했어요"); else { renderMcp(); couldNot("바꾸지 못했어요", r, () => changeTool(what, body)); }
+    return false;
+  }
   mcp.added = r.added; mcp.suggested = mcp.suggested.map((x) => ({ ...x, added: r.added.some((a) => a.name === x.id) }));
   renderMcp(); renderSums();
   return true;
@@ -1450,9 +1505,10 @@ function ownForm() {
 }
 
 // A new conversation on the server, and an empty transcript. Also from 홈's box, which then sends at once.
-async function freshConversation() {
-  const r = await fetch("/api/new-conversation", { method: "POST" }).catch(() => null);
-  if (!r?.ok) { toast("새 대화를 시작하지 못했어요"); return false; }
+// again: what it was started for, to try again when it could not be.
+async function freshConversation(again) {
+  const r = await post("/api/new-conversation");
+  if (!r.ok) { couldNot("새 대화를 시작하지 못했어요", r, again); return false; }
   dropTurn();
   if (page() === "chat" && $("log").querySelector(".turn") && !matchMedia("(prefers-reduced-motion: reduce)").matches) { // the old one fades out first
     $("log").classList.add("leaving");
@@ -1481,14 +1537,14 @@ function pinNotes(p) {
   box.append(chip);
 }
 async function startChatWith(p) {
-  if (!(await freshConversation())) return;
+  if (!(await freshConversation(() => startChatWith(p)))) return;
   pinNotes(p);
   showChat(); ready();
   say.focus({ preventScroll: true });
 }
 // 새 대화: the + at the top right of the conversation, and 대화's button
 async function newChat() {
-  if (!(await freshConversation())) return;
+  if (!(await freshConversation(newChat))) return;
   showChat(); ready();
   toast("새 대화를 시작했어요");
 }
@@ -1532,12 +1588,16 @@ function showSend() {
   send.classList.toggle("stop", stop);
   send.setAttribute("aria-label", t(stop ? "멈추기" : "보내기"));
 }
-send.addEventListener("click", async (e) => {
+async function stopReply() {
+  if (!answering) return; // tried again after it had ended by itself
+  stopping = true; showSend(); stopPlayback();
+  const r = await post("/api/turn/stop");
+  if (!r.ok) { stopping = false; showSend(); couldNot("멈추지 못했어요", r, stopReply); }
+}
+send.addEventListener("click", (e) => {
   if (!send.classList.contains("stop")) return;
   e.preventDefault(); // not a send
-  stopping = true; showSend(); stopPlayback();
-  const r = await fetch("/api/turn/stop", { method: "POST" }).catch(() => null);
-  if (!r?.ok) { stopping = false; showSend(); toast("멈추지 못했어요"); }
+  stopReply();
 });
 // The reply still coming is left behind (a new conversation, another one opened, this one deleted).
 function dropTurn() { turnId++; stopPlayback(); answering = 0; showSend(); }
@@ -1743,7 +1803,7 @@ async function restoreConversation(id = null) {
 }
 async function loadConversations() {
   const r = await fetch("/api/conversations").then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  if (!r) { $("chat-list").replaceChildren(el("div", "loading", "불러오지 못했어요")); return; }
+  if (!r) { $("chat-list").replaceChildren(unread("불러오지 못했어요", loadConversations)); return; }
   $("chat-list").replaceChildren(...(r.list.length ? r.list.map((c) => {
     const now = c.id === r.current;
     const b = el("button", "device conv" + (now ? " current" : ""), '<span><span class="name"></span><span class="sub"></span></span>');
@@ -1760,19 +1820,22 @@ async function loadConversations() {
 // 대화 삭제 (a row held down, or right-clicked): off the list at once, with 되돌리기 for a moment (the server keeps
 // it a minute). The one going on leaves an empty conversation; brought back, it is the one going on again.
 async function deleteConversation(id, now) {
-  if (!(await post("/api/conversation/delete", { id })).ok) { toast("대화를 지우지 못했어요"); return; }
+  const r = await post("/api/conversation/delete", { id });
+  if (!r.ok) { couldNot("대화를 지우지 못했어요", r, () => deleteConversation(id, now)); return; }
   if (now) { dropTurn(); clearTranscript(); shownConversation = null; pinNotes(null); }
   loadConversations();
-  toast("대화를 지웠어요", async () => {
-    if (!(await post("/api/conversation/restore", { id })).ok) { toast("되돌리지 못했어요"); return; }
+  const restore = async () => {
+    const r = await post("/api/conversation/restore", { id });
+    if (!r.ok) { couldNot("되돌리지 못했어요", r, restore); return; }
     if (now && (await post("/api/conversation/open", { id })).ok) { dropTurn(); await restoreConversation(id); }
     loadConversations();
-  });
+  };
+  toast("대화를 지웠어요", restore);
 }
 async function openConversation(id, now) {
   if (!now) {
-    const res = await fetch("/api/conversation/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
-    if (!res?.ok) { toast("대화를 열지 못했어요"); return; }
+    const r = await post("/api/conversation/open", { id });
+    if (!r.ok) { couldNot("대화를 열지 못했어요", r, () => openConversation(id, now)); return; }
     dropTurn();
   }
   if (!now || shownConversation !== id) await restoreConversation(id);
@@ -1802,7 +1865,7 @@ function renderNoteList(notes, q) {
   notesDrawn = key;
   const button = (n, sub) => noteRow(n, sub), group = groupOf;
   let parts;
-  if (!notes) parts = [el("div", "loading", "불러오지 못했어요")];
+  if (!notes) parts = [unread("불러오지 못했어요", () => { notesDrawn = ""; loadNotes(); })]; // drawn again though it is the same
   else if (q) parts = notes.length ? [group(notes.map((n) => button(n, n.line || day(n.updated))))] : [el("div", "loading", "찾는 노트가 없어요")];
   else if (!notes.length) parts = [el("div", "loading", "아직 노트가 없어요. 기억해 둘 것을 까치에게 말해 보세요")];
   else {
@@ -1833,9 +1896,13 @@ async function openNote(path, from = page()) {
   openPage("note", path, from);
   const body = $("devices-body");
   body.replaceChildren(backButton(), el("div", "loading", "불러오는 중…"));
-  const n = await fetch(`/api/note?path=${encodeURIComponent(path)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const res = await fetch(`/api/note?path=${encodeURIComponent(path)}`).catch(() => null), n = res?.ok ? await res.json().catch(() => null) : null;
   if (page() !== "note" || opened !== path) return; // another was opened meanwhile
-  if (!n) { body.replaceChildren(backButton(), text("h1", "", "노트를 열지 못했어요"), text("p", "lede", "옮겨졌거나 지워졌을 수 있어요.")); return; }
+  if (!n) { // no such note now (404), or it could not be read: then why, and 다시 시도
+    const gone = res?.status === 404, why = whyNot(res);
+    body.replaceChildren(backButton(), text("h1", "", "노트를 열지 못했어요"), text("p", "lede", gone ? "옮겨졌거나 지워졌을 수 있어요." : why && `${t(why)}.`), ...(gone ? [] : [actions(button("다시 시도", () => openNote(path, from)))]));
+    return;
+  }
   const md = el("div", "md note-body");
   renderMarkdown(md, n.body);
   // A relative link to another note ("../trip/plan.md") opens it here; anything else opens in the browser.
@@ -1856,7 +1923,8 @@ async function openNote(path, from = page()) {
 // 되돌리기 after a memo is saved (here, or in 홈's widget): its commit is reverted, and its words are given back to
 // be written on.
 async function undoMemo(path, giveBack) {
-  if (!(await post("/api/notes/memo/undo", { path })).ok) { toast("되돌리지 못했어요"); return; }
+  const r = await post("/api/notes/memo/undo", { path });
+  if (!r.ok) { couldNot("되돌리지 못했어요", r, () => undoMemo(path, giveBack)); return; }
   giveBack();
   loadNotes(); loadDash();
 }
@@ -1866,18 +1934,19 @@ function memoForm(done, giveBack) {
   const box = el("div", "memo");
   const area = el("textarea");
   area.placeholder = "떠오른 것을 적어 두세요"; area.setAttribute("aria-label", "메모");
-  const save = button("저장", async () => {
+  const put = async () => {
     const words = area.value.trim();
     if (!words) { area.focus(); return; }
     save.disabled = true; save.textContent = t("저장하는 중…");
     const r = await post("/api/notes/memo", { text: words });
     save.disabled = false; save.textContent = t("저장");
-    if (!r.ok) { toast("저장하지 못했어요"); return; }
+    if (!r.ok) { couldNot("저장하지 못했어요", r, put); return; }
     area.value = "";
     toast("정리 전에 넣었어요", () => undoMemo(r.path, () => giveBack(words)));
     loadNotes();
-    done();
-  }, "play primary");
+    if (box.isConnected) done(); // saved on a second try after its page was left: the page showing stays
+  };
+  const save = button("저장", put, "play primary");
   area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); } }); // a keyboard: ⌘/Ctrl+Enter saves
   box.append(area, actions(save));
   return box;

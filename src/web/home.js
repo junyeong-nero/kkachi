@@ -128,7 +128,7 @@ async function refreshDash() {
   ptrSpinner.classList.add("done");
   pullTo(0, true);
   ptrSaid.textContent = t(failed ? "새로고침하지 못했어요" : "홈을 새로 불러왔어요");
-  if (failed) toast("새로고침하지 못했어요");
+  if (failed) couldNot("새로고침하지 못했어요", reach === "down" ? null : { status: 502 }, refreshDash); // home did not answer, or answered (its devices came) without this
   setTimeout(() => { ptrSpinner.classList.remove("spin", "done"); ptr.state = "idle"; }, 480);
 }
 {
@@ -210,17 +210,17 @@ function makeAskBox() {
   const grow = () => { area.style.height = "auto"; area.style.height = `${Math.min(area.scrollHeight, 168)}px`; go.disabled = !area.value.trim() && !photos.length; };
   area.addEventListener("input", grow);
   area.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.requestSubmit(); } });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  const ask = async () => {
     const words = area.value.trim();
     if ((!words && !photos.length) || go.disabled) return;
     if (readAloud()) audioOut(); // this tap is the gesture iOS needs before the reply is read aloud
     go.disabled = true;
-    if (await freshConversation()) {
+    if (await freshConversation(ask)) {
       const images = photos.splice(0);
       area.value = ""; showPhotos(); area.blur(); showChat(); ready(); sendMessage(words, images);
     } else go.disabled = false;
-  });
+  };
+  form.addEventListener("submit", (e) => { e.preventDefault(); ask(); });
   // Spoken: the mic opens now, in this tap (iOS wants it), and the new conversation opens around it; what
   // is heard lands in its text box to check before sending, as in the conversation.
   speak.addEventListener("pointerdown", async (e) => {
@@ -598,7 +598,16 @@ const wText = (cls, s) => text("div", cls, s);
 const wFill = () => el("div", "w-fill");
 const wList = (rows) => { const l = el("div", "w-list w-fill"); l.append(...rows); return l; };
 const loading = (id) => ({ key: "loading", body: [wLabel(id), wText("w-sub w-empty", "불러오는 중…")] });
-const failed = (id) => ({ key: "failed", body: [wLabel(id), wText("w-sub w-empty", "불러오지 못했어요")] });
+const failed = (id) => ({ key: "failed", body: [wLabel(id), wText("w-sub w-empty", "불러오지 못했어요"), button("다시 시도", readAgain, "play w-again")] });
+// 다시 시도 in a widget that could not be read (and on the weather's page): what failed says 불러오는 중… for a moment
+// and is read again (failing again at once, it is seen to have tried).
+function readAgain() {
+  for (const name of Object.keys(SOURCES)) if (dash[name] === null) dash[name] = undefined;
+  for (const id of Object.keys(dash.items)) if (dash.items[id] === null) dash.items[id] = undefined;
+  fillDash();
+  if (page() === "weather") renderWeatherPage();
+  setTimeout(() => loadDash(), 300);
+}
 const rowsFit = (size) => (size === "large" ? 8 : 3);
 const locale = () => (LANG === "en" ? "en-US" : "ko-KR");
 const timeOf = (d) => d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
@@ -761,17 +770,18 @@ registerWidget({
     }
     const area = el("textarea");
     area.placeholder = t("떠오른 것을 적어 두세요"); area.setAttribute("aria-label", t("메모"));
-    const save = button("저장", async () => {
+    const put = async () => {
       const words = area.value.trim();
       if (!words) { area.focus(); return; }
       save.disabled = true;
       const r = await post("/api/notes/memo", { text: words });
       save.disabled = false;
-      if (!r.ok) { toast("저장하지 못했어요"); return; }
+      if (!r.ok) { couldNot("저장하지 못했어요", r, put); return; }
       area.value = ""; area.blur();
       toast("정리 전에 넣었어요", () => undoMemo(r.path, () => (area.value = words)));
       loadNotes(); loadDash();
-    }, "play primary");
+    };
+    const save = button("저장", put, "play primary");
     area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); } });
     return { key: "editor", cls: "w-memo", body: [wLabel("memo"), area, save] }; // never redrawn: it keeps what is being written
   },
@@ -939,7 +949,7 @@ function openWeather() { openPage("weather", null, "home"); renderWeatherPage();
 function renderWeatherPage() {
   const w = dash.weather, parts = [backButton(), text("h1", "", w?.place.name ?? t("날씨"))];
   if (w === undefined) parts.push(el("div", "loading", "불러오는 중…"));
-  else if (!w) parts.push(text("p", "lede", "날씨를 불러오지 못했어요."), actions(button("위치 바꾸기", () => openWidgetSettings(Object.assign(openWeather, { word: "날씨" })))));
+  else if (!w) parts.push(text("p", "lede", "날씨를 불러오지 못했어요."), actions(button("다시 시도", readAgain), button("위치 바꾸기", () => openWidgetSettings(Object.assign(openWeather, { word: "날씨" })))));
   else {
     const now = wx(w.now.code, w.now.day), block = el("div", "now-weather", now.svg), words = el("div");
     words.append(wText("w-big", `${w.now.temp}°`), wText("w-sub", `${now.words} · ${t("최고 {max}° 최저 {min}°", { max: w.today.max, min: w.today.min })}`));
@@ -1046,7 +1056,7 @@ function calendarSettings() {
     ]));
     if (google) {
       const all = googleCal.calendars, chosen = saved?.googleCalendars ?? [];
-      if (!all) return [...parts, el("div", "loading", "캘린더 목록을 불러오지 못했어요")];
+      if (!all) return [...parts, unread("캘린더 목록을 불러오지 못했어요", () => { googleCal = undefined; renderWidgetSettings(); })]; // asked of Google again
       // none chosen yet: the ones shown in Google Calendar
       const on = new Set(all.filter((c) => (chosen.length ? chosen.includes(c.id) : c.shown)).map((c) => c.id));
       parts.push(text("h2", "", "보여 줄 캘린더"), groupOf(all.map((c) => {
@@ -1084,23 +1094,23 @@ function calendarSettings() {
 }
 // A calendar setting saved (`done`: what to say), and the calendar read again with it.
 async function setCalendar(patch, done) {
-  if (!(await saveWidgetSetting(patch))) return;
+  if (!(await saveWidgetSetting(patch, () => setCalendar(patch, done)))) return;
   if (done) toast(done);
   dash.calendar = undefined; fillDash();
   dash.calendar = await fetch("/api/calendar").then((x) => (x.ok ? x.json() : null)).catch(() => null);
   fillDash();
 }
-// Saved, then 설정 › 위젯 drawn again with it.
-async function saveWidgetSetting(patch) {
+// Saved, then 설정 › 위젯 drawn again with it; not saved, drawn again as it was, what was chosen going back (again: what
+// was being done, to try again).
+async function saveWidgetSetting(patch, again) {
   const r = await post("/api/settings", patch);
-  if (!r.ok) { toast("저장하지 못했어요"); return false; }
-  saved = r.settings ?? { ...saved, ...patch };
+  if (r.ok) saved = r.settings ?? { ...saved, ...patch }; else couldNot("저장하지 못했어요", r, again);
   await renderWidgetSettings();
-  return true;
+  return r.ok;
 }
 async function setPlace(place) {
   placeQuery = ""; placeResults = null;
-  if (!(await saveWidgetSetting({ place }))) return;
+  if (!(await saveWidgetSetting({ place }, () => setPlace(place)))) return;
   dash.weather = undefined; fillDash();
   dash.weather = await fetch("/api/weather").then((x) => (x.ok ? x.json() : null)).catch(() => null);
   fillDash();
@@ -1175,7 +1185,9 @@ function renderCalendarPage() {
   const day = localDay(cal.day), events = byDay.get(cal.day) ?? [];
   parts.push(text("h2", "", dayWord(day) === dateOf(day, { month: "long", day: "numeric", weekday: "short" }) ? dateOf(day) : `${dayWord(day)} · ${dateOf(day, { month: "long", day: "numeric" })}`));
   if (data === undefined) parts.push(el("div", "loading", "불러오는 중…"));
-  else if (!data) parts.push(text("p", "lede", "일정을 불러오지 못했어요. 설정에서 연결을 확인해 주세요."));
+  else if (!data) parts.push(text("p", "lede", "일정을 불러오지 못했어요. 설정에서 연결을 확인해 주세요."), actions(
+    button("다시 시도", () => { cal.months.delete(`${cal.y}-${cal.m}`); renderCalendarPage(); setTimeout(loadMonth, 300); }), // 불러오는 중… for a moment, as a widget's
+    button("설정에서 확인", () => openWidgetSettings(Object.assign(openCalendar, { word: "일정" })))));
   else if (!events.length) parts.push(text("p", "note", "이 날은 일정이 없어요."));
   else parts.push(groupOf(events.map((e) => {
     const r = row(e.title, e.location ?? "");
@@ -1206,15 +1218,17 @@ function openAddEvent() {
     add.disabled = true;
     const r = await post("/api/calendar/event", { title: title.value, date: date.value, allDay, start: start.value, end: end.value, location: place.value });
     add.disabled = false;
-    if (!r.ok) { err.textContent = t(r.error ?? "추가하지 못했어요"); return; }
+    if (!r.ok) { err.textContent = t(whyNot(r) || "추가하지 못했어요"); return; }
     d.close();
     const [y, m] = date.value.split("-").map(Number);
-    toast("일정을 추가했어요", r.id && (async () => { // 되돌리기: off the calendar again, and what shows it read anew
-      if (!(await post("/api/calendar/event/undo", { id: r.id })).ok) { toast("되돌리지 못했어요"); return; }
+    const undo = async () => { // 되돌리기: off the calendar again, and what shows it read anew
+      const u = await post("/api/calendar/event/undo", { id: r.id });
+      if (!u.ok) { couldNot("되돌리지 못했어요", u, undo); return; }
       cal.months.delete(`${y}-${m}`);
       if (page() === "calendar" && cal.y === y && cal.m === m) loadMonth();
       loadDash(true);
-    }));
+    };
+    toast("일정을 추가했어요", r.id && undo);
     cal.months.delete(`${y}-${m}`);
     if (y === cal.y && m === cal.m) { cal.day = date.value; loadMonth(); } else goMonth((y - cal.y) * 12 + m - cal.m);
     cal.day = date.value; renderCalendarPage();

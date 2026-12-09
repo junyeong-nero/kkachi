@@ -23,7 +23,7 @@ registerWidget({
 });
 ```
 
-- 공유 데이터: `SOURCES`(`home.js`)에 `notes`(`/api/notes`), `weather`, `calendar`가 있다. 위젯이 `needs`로 이름을 대면 홈에 놓인 위젯이 필요로 하는 것만 읽고, 결과는 `dash.notes`처럼 같은 이름으로 둔다. `undefined`는 읽는 중, `null`은 못 읽음이다.
+- 공유 데이터: `SOURCES`(`home.js`)에 `notes`(`/api/notes`), `weather`, `calendar`가 있다. 위젯이 `needs`로 이름을 대면 홈에 놓인 위젯이 필요로 하는 것만 읽고, 결과는 `dash.notes`처럼 같은 이름으로 둔다. `undefined`는 읽는 중, `null`은 못 읽음이다. `load`가 준 것(`dash.items[id]`)도 같다. 못 읽은 것은 `failed(id)`로 그린다. "불러오지 못했어요"와 다시 시도가 나오고, 누르면 못 읽은 위젯이 잠깐 "불러오는 중…"이었다가 홈을 다시 읽는다. 다시 읽어도 소용없는 경우는 따로 구분한다. 핀 노트는 없어진 노트(404)를 `false`로 두고 다시 시도 없이 알린다.
 - 그리기 도우미: `wLabel(id, 글, 아이콘)`, `wText(class, 글)`, `wFill()`, `wList(rows)`, `noteButton(노트, 아랫줄)`. 글자 크기는 `w-big`(큰 숫자), `w-mid`, `w-sub`(muted), 줄 수 제한은 `w-clip`(두 줄), `w-excerpt`(`--lines`). 색은 테마의 토큰(`--surface`, `--bg`, `--muted`…)만 쓴다. 그래야 모든 테마와 리퀴드 글래스에서 맞는다.
 - 칸 크기: 격자는 자기 폭에 따라 2, 3, 4, 6칸이 되고, 칸 하나는 어느 화면에서나 가로세로 150~235px쯤다(넓게는 칸 둘과 틈 12px, 크게는 그 제곱). 가장 작은 칸(150px)에서도 글이 반쯤 잘려 보이지 않게 만든다. `wList`는 들어가는 줄만 온전히 보여 주므로(넘치는 줄은 보이지 않는 옆 단으로 넘어간다) 줄을 넛넉히 주어도 된다. 한 줄에 두어야 하는 글은 `white-space: nowrap`과 말줄임표를 준다.
 - 서버 데이터가 새로 필요하면 `src/server.ts`에 GET 경로를 두고, 설정이 필요하면 `src/settings.ts`에 키와 검증을 더한다(날씨의 `place`, 일정의 `calendarSource`, `calendarUrl`, `googleCalendars`).

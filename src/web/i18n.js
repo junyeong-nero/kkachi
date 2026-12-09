@@ -66,6 +66,10 @@ const EN = {
   "(사진 {n}장)": "({n} photos)", "지금 대화. {when}": "Now. {when}", "대화를 열지 못했어요": "Could not open the chat", "아직 없어요": "None yet",
   "멈추기": "Stop", "멈췄어요": "Stopped", "멈추지 못했어요": "Could not stop", "되돌리기": "Undo", "되돌리지 못했어요": "Could not undo",
   "대화 삭제": "Delete chat", "대화를 지웠어요": "Chat deleted", "대화를 지우지 못했어요": "Could not delete the chat", "위젯을 뺐어요": "Widget removed", "대화를 뺐어요": "Chat removed",
+  // why something could not be done (app.js, couldNot), and what the server says when it refuses
+  "닫기": "Close", "시도 중…": "Trying…", "서버에 문제가 생겼어요": "The server ran into a problem", "설정에서 확인": "Check in Settings",
+  "되돌릴 메모가 없어요": "No memo to undo", "그 뒤에 노트가 바뀌어서 되돌릴 수 없어요": "The notes have changed since, so it cannot be undone", "되돌릴 일정이 없어요": "No event to undo",
+  "이미 지워져서 되돌릴 수 없어요": "It is already gone and cannot be brought back", "메모가 너무 길어요": "The memo is too long", "메모가 비어 있어요": "The memo is empty",
   "새 대화를 시작하지 못했어요": "Could not start a new chat", "새 대화를 시작했어요": "Started a new chat", "첨부한 사진 {n}": "Attached photo {n}", "사진 빼기": "Remove photo",
   "사진은 {n}장까지 보낼 수 있어요": "Up to {n} photos", "이 사진은 열 수 없어요": "This photo cannot be opened", "불러오는 중…": "Loading…", "불러오지 못했어요": "Could not load",
   "집에 연결할 수 없어요": "Home is not answering", "기기 목록을 못 읽었어요": "The devices could not be read", "{words}. 기기 보기": "{words}. Show devices",
