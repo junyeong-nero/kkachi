@@ -7,7 +7,7 @@ import { modelOrder } from "./models";
 import { settings, THINKING, updateSettings, VOICES } from "./settings";
 import { speechReady, synthesize, transcribe } from "./speech";
 import { say } from "./i18n";
-import { applyThinking, currentSession, reloadAgent, modelChoices, newConversation, openConversation, runTurn, startConversation, stopTurn } from "./turn";
+import { applyThinking, currentSession, reloadAgent, restartAgent, modelChoices, newConversation, openConversation, runTurn, startConversation, stopTurn } from "./turn";
 import { conversations, emptyTrash, fileOf, idOf, newestId, putBack, setAside, transcript } from "./conversations";
 import { answerMcpLogin, cancelMcpLogin, currentMcpLogin, mcpLoginShown, startMcpLogin } from "./mcp-login";
 import { addOwn, addSuggested, enableServer, forget, listServers, removeServer, suggestions } from "./mcp-servers";
@@ -24,6 +24,7 @@ import { memory } from "./memory";
 import { addEvent, calendarEvents, monthEvents, removeEvent } from "./calendar";
 import { googleCalendars, googleSignIn } from "./google-calendar";
 import { forecast, places } from "./weather";
+import { currentPiUpdate, piVersion, startPiUpdate } from "./pi-update";
 
 // Settings, 노트: where the notes are pushed, when the repo has an upstream (github.com/me/notes), else null.
 function memoryRemote() {
@@ -128,6 +129,8 @@ Bun.serve({
         // Kkachi Home's conversations (Pi's session files): 대화 lists them, and the app shows the
         // open one again when it is reopened. ?id= reads another.
         if (pathname === "/api/accounts") return Response.json({ accounts: accounts(), login: currentLogin() });
+        // 설정's Pi 업데이트 (src/pi-update.ts): the installed Pi's version, and the update going on or last done
+        if (pathname === "/api/pi") return Response.json({ version: await piVersion(config.piBin, config.agentDir), update: currentPiUpdate() });
         if (pathname === "/api/conversations") return Response.json({ current: await currentId(), list: conversations(SESSIONS) });
         if (pathname === "/api/conversation") {
           const id = new URL(req.url).searchParams.get("id") ?? await currentId();
@@ -246,6 +249,15 @@ Bun.serve({
         log("mcp_change", { what, name: body.name ?? body.suggested ?? null });
         changed();
         return Response.json({ added: await listServers(true), names });
+      }
+
+      // Pi and Kkachi's Pi packages updated; then the conversation's Pi starts again in the new version.
+      if (req.method === "POST" && pathname === "/api/pi/update") {
+        const update = await startPiUpdate(config.piBin, config.agentDir, () => {
+          log("pi_update", { before: currentPiUpdate()?.before, after: currentPiUpdate()?.after });
+          restartAgent().catch((err) => console.error("restart after the Pi update failed", err));
+        });
+        return Response.json({ update });
       }
 
       if (req.method === "POST" && pathname === "/api/conversation/open") {

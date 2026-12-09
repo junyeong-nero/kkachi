@@ -19,6 +19,7 @@
 | `server.ts` | 까치 홈 화면, `/api/stt`, `/api/tts`, `/api/turn` (SSE), 입력 버스 `/api/bus/*` (서비스만, 내부 토큰), 까치 홈 피드 `/api/feed`. 서비스 경로를 WebSocket 까지 중계한다 |
 | `turn.ts` | 한 턴. 아래 "한 턴의 흐름" |
 | `pi.ts` | Pi 를 띄우고 RPC 와 이벤트를 다룬다. Pi 가 대화창(dialog)을 요청하면 자동으로 취소하고, Pi 의 자동 재시도는 끈다 |
+| `pi-update.ts` | 설정 첫 화면의 Pi 업데이트(`/api/pi`, `/api/pi/update`). 까치의 Pi 설정(`data/agent`)으로 `pi update --all` 을 돌려 Pi 와 까치의 Pi 패키지를 올리고, 끝나면 대화 중인 턴 뒤에 대화 Pi 를 새 버전으로 다시 띄운다. 사서와 대화 정리는 다음 실행부터 새 버전이다 |
 | `models.ts` | `KKACHI_MODEL` 의 모델 목록. 한도(429)에 걸리면 같은 턴을 다음 모델로 다시 보낸다 |
 | `speech.ts`, `polish.ts`, `vocabulary.ts` | 받아쓰기, 받아쓴 말 다듬기, 다듬기에 넣는 용어 목록(memory 레포의 `vocabulary.md`, 노트 제목, 기본 용어). [design.md](design.md) "음성 처리" |
 | `replay.ts` | 턴의 이벤트를 id 로 보관한다. 폰에서 연결이 끊겨도 앱이 받은 데서부터 이어 받는다 |

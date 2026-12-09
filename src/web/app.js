@@ -559,6 +559,29 @@ function encodeWav(frames, inRate, outRate) {
 
 // ---- settings, and 앱 다시 불러오기 under them (a home-screen web app has no reload button) ----
 $("refresh").addEventListener("click", () => location.reload());
+// Pi 업데이트: Pi, which answers here, and its packages (src/pi-update.ts). While it runs, asked again every 2 seconds.
+function drawPi(j) {
+  const u = j.update, b = $("pi-update");
+  b.disabled = u?.step === "running";
+  $("pi-version").textContent = u?.step === "running" ? t("업데이트하는 중…") : j.version ? `Pi ${j.version}` : t("버전을 알 수 없어요");
+}
+async function loadPi(waiting) {
+  const j = await fetch("/api/pi").then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (!j) { if (waiting) setTimeout(() => loadPi(true), 2000); return; } // restarting or out of reach: ask again
+  drawPi(j);
+  if (!waiting && j.update?.step !== "running") return; // 설정 opened during one: followed to its end too
+  if (j.update?.step === "running") { setTimeout(() => loadPi(true), 2000); return; }
+  if (j.update?.step === "error") couldNot("Pi 를 업데이트하지 못했어요", { error: j.update.error }, updatePi);
+  else if (j.update?.before && j.update.before === j.update.after) toast("이미 최신 Pi 예요");
+  else toast(t("Pi {v}로 업데이트했어요", { v: j.update?.after ?? "" }));
+}
+async function updatePi() {
+  const r = await post("/api/pi/update", {});
+  if (!r.ok) { couldNot("Pi 를 업데이트하지 못했어요", r, updatePi); return; }
+  drawPi({ update: r.update });
+  loadPi(true);
+}
+$("pi-update").addEventListener("click", updatePi);
 
 // Notices, at the top of the screen (#toast). toast: for a moment; with undo, 되돌리기 beside the words and six
 // seconds to press it (a widget taken off, a memo saved, an event added, a conversation deleted).
@@ -879,7 +902,7 @@ function openPage(view, deviceId = null, from = page()) {
   opened = deviceId; backTo = from;
   for (const n of document.querySelectorAll("#settings .back-to")) n.textContent = backWord();
   document.body.dataset.view = view;
-  if (view === "settings") { showCat(""); openSettings(); loadAccounts(); loadMcp(); }
+  if (view === "settings") { showCat(""); openSettings(); loadAccounts(); loadMcp(); loadPi(false); }
   if (view === "device") readRoom(deviceId);
   drawn = ""; renderPage();
   const pane = view === "settings" ? $("settings") : $("devices");

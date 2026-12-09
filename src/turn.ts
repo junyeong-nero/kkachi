@@ -97,6 +97,13 @@ export async function reloadAgent() {
   if (first) updateSettings({ model: first.id });
 }
 
+/** Pi itself was updated (src/pi-update.ts): after the turn going on, the conversation's Pi starts again
+ * now, the new version, and continues its session. Background jobs start the new one on their next run. */
+export async function restartAgent() {
+  await reloadAgent();
+  await conversation();
+}
+
 /** Models the user can pick: providers they are signed in to; OpenRouter only its free models. */
 export async function modelChoices(): Promise<{ id: string; provider: string; name: string }[]> {
   const authed = authedProviders();

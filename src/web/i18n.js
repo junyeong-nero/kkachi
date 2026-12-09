@@ -135,6 +135,8 @@ const EN = {
   "노트가 바뀔 때마다 올리고, 대화 전에 받아 와요. 다른 컴퓨터와도 같은 노트를 써요.": "Notes are pushed after each change and pulled before a conversation, so other computers share them.",
   "노트는 이 컴퓨터에만 있어요. 켜면 지금까지의 노트도 올려요.": "Notes stay on this computer. Turning this on also pushes the notes so far.",
   "계정": "Accounts", "외형": "Appearance", "모델": "Model", "도구": "Tools", "앱 다시 불러오기": "Reload the app", "새 버전이 있으면 받아요": "Gets the new version, if there is one",
+  "Pi 업데이트": "Update Pi", "업데이트하는 중…": "Updating…", "버전을 알 수 없어요": "Version unknown", "Pi 를 업데이트하지 못했어요": "Could not update Pi",
+  "이미 최신 Pi 예요": "Pi is already up to date", "Pi {v}로 업데이트했어요": "Updated Pi to {v}",
   "화면": "Theme", "폰 설정대로": "As the phone", "밝게": "Light", "어둡게": "Dark", "글자 크기": "Text size", "글자 크기 (px)": "Text size (px)", "글자 {n}px": "Text {n}px",
   "본문 글자 크기예요. 다른 글자도 같은 비율로 바뀌고, 화면과 글자 크기는 이 기기에만 적용돼요.": "The size of body text; the rest follows. Theme and text size apply to this phone only.",
   "답 말풍선 안에 흐리게 보여요. 이 폰에만 적용돼요.": "Shown faintly inside each reply. On this phone only.", "생각 과정 보기": "Show thinking", "답하기 전에 모델이 생각한 것": "What the model thought before answering",
