@@ -100,7 +100,7 @@ function openTopic(id, from = page()) {
     const others = tag ? [] : x.tags.map((tg) => [tg, 0]);
     if (others.length) parts.push(tagRow(others, back));
     parts.push(groupOf(notes.map((n) => noteRow(n, tag ? `${t(shelfOf(n.path))} · ${day(n.updated)}` : day(n.updated), back))));
-    if (notes.length > 1) {
+    if (notes.length > 2) { // two notes are a list (above), not a picture
       const keep = new Set(notes.map((n) => n.path));
       const box = el("div", "graph small");
       parts.push(text("h2", "", "연결된 노트"), box);
@@ -142,10 +142,17 @@ function noteNeighbours(n, from) {
     const sameTopic = (L.byTopic.get(n.topic) ?? []).map((x) => x.path).filter((p) => p !== n.path && !linked.includes(p)).slice(0, 8);
     const keep = new Set([n.path, ...linked.slice(0, 16), ...sameTopic]);
     if (keep.size < 2) return;
+    const back = Object.assign(() => openNote(n.path, from), { word: short(n.title, 12) });
+    if (keep.size < 4) { // one or two neighbours are a list, not a picture: those not already listed under it as linking here
+      const rows = [...keep].filter((p) => p !== n.path && !n.backlinks.some((b) => b.path === p)).map((p) => L.byPath.get(p)).filter(Boolean);
+      if (!rows.length) return;
+      section.append(text("h2", "", "연결된 노트"), groupOf(rows.map((x) => noteRow(x, `${t(shelfOf(x.path))} · ${day(x.updated)}`, back))));
+      section.hidden = false;
+      return;
+    }
     const box = el("div", "graph small");
     section.append(text("h2", "", "연결된 노트"), box);
     section.hidden = false;
-    const back = Object.assign(() => openNote(n.path, from), { word: short(n.title, 12) });
     const nodes = [...keep].map((p) => ({ id: p, title: L.byPath.get(p)?.title ?? noteName(p) }));
     requestAnimationFrame(() => drawGraph(box, nodes, edgesAmong(L, keep, n.path), { small: true, center: n.path, open: (p) => (p === n.path ? null : openNote(p, back)) }));
   });
@@ -214,12 +221,20 @@ function layout(nodes, edges, center) {
     }
     if (c >= 0) { nodes[c].x = 0; nodes[c].y = 0; }
   }
+  // The notes no line reaches are set out in rows under the rest. Left where the others pushed them, far out on
+  // every side, they made the whole fit small: the linked notes were a knot in the middle of an empty box.
+  const joined = new Set(E.flatMap(([a, b]) => [a, b])), loose = nodes.filter((_, i) => !joined.has(i));
+  if (!loose.length || loose.length === n) return;
+  const rest = nodes.filter((_, i) => joined.has(i)), xs = rest.map((d) => d.x);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), under = Math.max(...rest.map((d) => d.y)) + k * 1.5;
+  const across = Math.max(4, Math.floor((x1 - x0) / k) + 1), left = (x0 + x1) / 2 - ((Math.min(across, loose.length) - 1) * k) / 2;
+  loose.forEach((d, i) => { d.x = left + (i % across) * k; d.y = under + Math.floor(i / across) * k; });
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const svgEl = (tag, attrs = {}) => { const n = document.createElementNS(SVG_NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
 // A graph in a box. Big (노트's 그래프): dragged to move, pinched or wheeled to zoom, the names of the most
-// linked notes always and the rest when near, a pointer over a note lights it and its lines. Small (a
+// linked notes at first and the rest when near, a pointer over a note lights it and its lines. Small (a
 // note's or a topic's): fitted, every name shown, the page scrolls through it. A tap opens a note.
 function drawGraph(box, nodes, edges, { small = false, center = null, open }) {
   layout(nodes, edges, center);
@@ -227,7 +242,7 @@ function drawGraph(box, nodes, edges, { small = false, center = null, open }) {
   for (const e of edges) { deg.set(e.a, (deg.get(e.a) ?? 0) + 1); deg.set(e.b, (deg.get(e.b) ?? 0) + 1); }
   const svg = svgEl("svg", { role: "img", "aria-label": t("노트 {n}개와 그 사이의 연결", { n: nodes.length }) });
   const view = svgEl("g"), lines = svgEl("g"), dots = svgEl("g");
-  const byId = new Map(nodes.map((d) => [d.id, d])), labels = [];
+  const byId = new Map(nodes.map((d) => [d.id, d]));
   // named before zooming in: the six most linked (more would overlap at a phone's width)
   const hubs = new Set([...deg].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => id));
   for (const e of edges) {
@@ -236,25 +251,45 @@ function drawGraph(box, nodes, edges, { small = false, center = null, open }) {
     lines.append(e.el);
   }
   for (const d of nodes) {
-    const links = deg.get(d.id) ?? 0, r = d.id === center ? 8 : Math.min(3.5 + Math.sqrt(links) * 1.7, 10);
-    const g = svgEl("g", { class: `node s-${shelfKey(d.id)}${d.id === center ? " center" : ""}${hubs.has(d.id) ? " hub" : ""}`, transform: `translate(${d.x} ${d.y})` });
-    const label = svgEl("text");
-    label.textContent = short(d.title, small ? 12 : 16);
-    labels.push([label, r]);
-    g.append(svgEl("circle", { r }), label);
+    const links = deg.get(d.id) ?? 0;
+    d.r = d.id === center ? 8 : Math.min(3.5 + Math.sqrt(links) * 1.7, 10);
+    const g = svgEl("g", { class: `node s-${shelfKey(d.id)}${d.id === center ? " center" : ""}`, transform: `translate(${d.x} ${d.y})` });
+    d.dot = svgEl("circle"); d.label = svgEl("text");
+    d.label.textContent = short(d.title, small ? 12 : 16);
+    d.wide = [...d.label.textContent].reduce((w, ch) => w + (ch > "\u2e7f" ? 12 : 7), 0); // about how wide its name is, at 12px
+    g.append(d.dot, d.label);
     g.dataset.id = d.id;
     d.el = g; dots.append(g);
   }
+  // the order names are given room in: the note itself, then the more linked first
+  const ranked = [...nodes].sort((a, b) => (b.id === center) - (a.id === center) || (deg.get(b.id) ?? 0) - (deg.get(a.id) ?? 0));
   view.append(lines, dots); svg.append(view);
   box.replaceChildren(svg);
 
-  // where the view is: moved by tx, ty and scaled by s; names keep their size on screen
-  let s = 1, tx = 0, ty = 0, fitS = 1, moved = false;
+  // where the view is: moved by tx, ty and scaled by s; names keep their size on screen, and a dot is never
+  // under 6px across. A name is shown when it is one to show now (the note itself and the six most linked; all
+  // of them when near, or in a small graph) and runs into none shown already: under its dot, or over it when
+  // another name is in the way there; with no room either way, the less linked waits for a closer look. Of the
+  // two places it takes one that covers no other dot, when there is one.
+  let s = 1, tx = 0, ty = 0, fitS = 1, moved = false, named = 0;
   const apply = () => {
     view.setAttribute("transform", `translate(${tx} ${ty}) scale(${s})`);
     dots.setAttribute("font-size", (12 / s).toFixed(2));
-    for (const [label, r] of labels) label.setAttribute("y", (r + 13 / s).toFixed(2));
-    svg.classList.toggle("near", s > fitS * 1.8);
+    if (s === named) return; // moved, not zoomed: the dots and names stay as they are
+    named = s;
+    const near = small || s > fitS * 1.8, taken = [];
+    const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const dotsAt = nodes.map((d) => { const r = Math.max(d.r, 3 / s) * s; return [d.x * s - r, d.y * s - r, d.x * s + r, d.y * s + r]; });
+    const clear = (at) => !taken.some((b) => meet(at, b)), open = (at) => clear(at) && !dotsAt.some((b) => meet(at, b));
+    for (const d of ranked) {
+      const r = Math.max(d.r, 3 / s), x = d.x * s - d.wide / 2 - 3, x1 = x + d.wide + 6; // its name on screen is 12px tall
+      const under = [x, (d.y + r) * s + 2, x1, (d.y + r) * s + 17], over = [x, (d.y - r) * s - 17, x1, (d.y - r) * s - 2];
+      const at = !(near || hubs.has(d.id) || d.id === center) ? null : [under, over].find(open) ?? [under, over].find(clear) ?? null;
+      if (at) taken.push(at);
+      d.dot.setAttribute("r", r.toFixed(2));
+      d.label.setAttribute("y", (at === over ? -r - 5 / s : r + 13 / s).toFixed(2));
+      d.el.classList.toggle("named", !!at);
+    }
   };
   const fit = () => {
     const w = box.clientWidth, h = box.clientHeight;
@@ -289,8 +324,10 @@ function drawGraph(box, nodes, edges, { small = false, center = null, open }) {
     tx = p.x - ((p.x - tx) * next) / s; ty = p.y - ((p.y - ty) * next) / s; s = next;
     moved = true; apply();
   };
+  // the note at a point: the nearest dot within a fingertip (22px), since a dot is a few pixels across
+  const noteAt = (p) => nodes.reduce((best, d) => { const far = Math.hypot(d.x * s + tx - p.x, d.y * s + ty - p.y); return far < best.far ? { far, id: d.id } : best; }, { far: 22, id: null }).id;
   svg.addEventListener("pointerdown", (e) => {
-    downOn = e.target.closest?.(".node")?.dataset.id ?? null; travel = 0;
+    downOn = noteAt(local(e)); travel = 0;
     if (small) return;
     svg.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, local(e));

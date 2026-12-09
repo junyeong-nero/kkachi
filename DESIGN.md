@@ -162,7 +162,7 @@ Rules:
 - The Keep-All Rule. Korean breaks between words (`word-break: keep-all`); names that come from people (devices, conversations) may also break anywhere so they never overflow.
 - The Two Edges Rule. A screen's edge is 20px in (32px from 768px), a group's 14px inside its surface; what is seen lines up on them, while tap areas (44px at least) may run past.
 - The Lightness-Step Rule. Dark mode has no shadows; a thing above is a step lighter.
-- The One Icon Set Rule. Every icon is a Material Symbol, Rounded, weight 400, outlined (src/web/symbols.js, drawn by icon(name)); only the tab in use is filled. No hand-drawn icons, no icon font.
+- The One Icon Set Rule. Every icon is a Material Symbol, Rounded, weight 400, outlined (src/web/symbols.js, drawn by icon(name)); only the tab in use and the stop button's square are filled. No hand-drawn icons, no icon font.
 Elevation:
 - Soft lift: 0 1px 2px oklch(0.2 0.02 250 / .12)
 - Drag lift: 12px 0 32px oklch(0.2 0.02 250 / .14) with the soft lift, on a widget being dragged

@@ -210,6 +210,7 @@ function sendMessage(text, images = [], notes = []) {
 // Sending it again: the failed turn goes, and the same words (and photos and notes) are sent as a new one.
 const retry = (view, body) => () => { view.remove(); sendMessage(body.text ?? "", body.images ?? [], body.notes ?? []); };
 async function runTurn(my, view, body, t0) {
+  answering = my; stopping = false; showSend(); // the send button stops it while nothing is typed
   const speak = readAloud();
   const queue = [];       // Promise<AudioBuffer|null>, in play order
   let skipBefore = 0;     // queue items before this index were narration before a tool call: not played
@@ -240,7 +241,10 @@ async function runTurn(my, view, body, t0) {
       else if (e.type === "thinking") view.thinking(e.text, e.start);
       else if (e.type === "tool") view.tool(e);
       else if (e.type === "photo") view.photo(e);
-      else if (e.type === "done") { view.finish(); showChips(view.chips, e.sources, e.changed, e.titles); }
+      else if (e.type === "done") {
+        view.finish(); showChips(view.chips, e.sources, e.changed, e.titles);
+        if (e.stopped) { view.stopped(); skipBefore = queue.length; stopPlayback(); } // the stop button: no more of it is said
+      }
       else if (e.type === "error") { view.fail(e.message, retry(view, body)); if (speak) queue.push(spoken(e.message)); earcon.error(); }
     });
     view.finish();
@@ -249,6 +253,8 @@ async function runTurn(my, view, body, t0) {
     diag("turn error", { err: String(e) });
     if (my === turnId) { view.fail("연결이 끊겼어요.", retry(view, body)); earcon.error(); }
     return;
+  } finally {
+    if (answering === my) { answering = 0; showSend(); }
   }
   streamDone = true;
   await player;
@@ -378,6 +384,7 @@ function addTurn(text, images = [], from = null, fromKkachi = false, notes = [])
       if (again) { const b = el("button", "play retry"); b.type = "button"; b.textContent = "다시 보내기"; b.addEventListener("click", again); reply.append(b); }
       scrollDown();
     },
+    stopped() { const note = el("div", "md aside"); note.textContent = t("멈췄어요"); reply.insertBefore(note, work); reply.hidden = false; scrollDown(); }, // under what it had written
     remove() { turn.remove(); showHello(); },
   };
 }
@@ -553,10 +560,15 @@ function encodeWav(frames, inRate, outRate) {
 // ---- settings, and 앱 다시 불러오기 under them (a home-screen web app has no reload button) ----
 $("refresh").addEventListener("click", () => location.reload());
 
-function toast(text) {
-  const el = $("toast");
-  el.textContent = text; el.classList.add("show");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove("show"), 1800);
+// undo: 되돌리기 beside the words, and six seconds to press it (a widget taken off, a memo saved, an event added,
+// a conversation deleted).
+function toast(words, undo) {
+  const box = $("toast");
+  box.replaceChildren(words);
+  if (undo) box.append(button("되돌리기", () => { box.classList.remove("show"); undo(); }, "undo"));
+  box.classList.toggle("act", !!undo);
+  box.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => box.classList.remove("show"), undo ? 6000 : 1800);
 }
 
 let saved = null;
@@ -975,14 +987,16 @@ async function loadDevices() {
   renderDeviceList();
   renderPage();
 }
+// Whether home answers, in the composer's tool row, and only when it does not: with all well nothing is there
+// (it said 집, 기기 N대 켜짐 before, a green light among the buttons that read as something to choose).
 function renderHome() {
-  const b = $("home"), on = devices.filter((d) => d.allowed && d.online).length;
-  const [cls, words] = reach === "down" ? ["no", "집에 연결할 수 없어요"] : reach === "devices" ? ["off", "집, 기기 목록을 못 읽었어요"]
-    : ["ok", devices.length ? t("집, 기기 {n}대 켜짐", { n: on }) : "집"];
+  const b = $("home");
+  const [cls, words] = reach === "down" ? ["no", "집에 연결할 수 없어요"] : reach === "devices" ? ["off", "기기 목록을 못 읽었어요"] : ["ok", ""];
   b.classList.toggle("down", reach === "down");
-  const w = el("span", "words"); w.textContent = words;
   const changed = renderHome.last !== undefined && renderHome.last !== cls; // pulses once when it changes
   renderHome.last = cls;
+  if (!words) { b.replaceChildren(); return; } // empty, it is not shown (index.html)
+  const w = el("span", "words"); w.textContent = words;
   b.replaceChildren(el("span", `dot ${cls}${changed ? " changed" : ""}`), w);
   b.setAttribute("aria-label", t("{words}. 기기 보기", { words: t(words) }));
 }
@@ -1439,7 +1453,7 @@ function ownForm() {
 async function freshConversation() {
   const r = await fetch("/api/new-conversation", { method: "POST" }).catch(() => null);
   if (!r?.ok) { toast("새 대화를 시작하지 못했어요"); return false; }
-  turnId++; stopPlayback();
+  dropTurn();
   if (page() === "chat" && $("log").querySelector(".turn") && !matchMedia("(prefers-reduced-motion: reduce)").matches) { // the old one fades out first
     $("log").classList.add("leaving");
     await new Promise((r) => setTimeout(r, 160));
@@ -1508,12 +1522,31 @@ document.addEventListener("keyup", (e) => {
 // ---- input: the text box ----
 // Enter sends, Shift+Enter is a new line. Enter that ends a Korean IME composition is not a send.
 const say = $("say"), send = $("send");
+// While Kkachi answers and nothing waits to be sent, the send button is the stop button: the turn ends where it
+// is, keeping what it already wrote (POST /api/turn/stop). Something typed makes it send again, and a message
+// sent takes the place of the reply still coming, as before.
+let answering = 0, stopping = false; // the turn followed now (its turnId); stop was pressed for it
+function showSend() {
+  const empty = !say.value.trim() && !attached.length, stop = empty && !!answering;
+  send.disabled = empty && (!answering || stopping);
+  send.classList.toggle("stop", stop);
+  send.setAttribute("aria-label", t(stop ? "멈추기" : "보내기"));
+}
+send.addEventListener("click", async (e) => {
+  if (!send.classList.contains("stop")) return;
+  e.preventDefault(); // not a send
+  stopping = true; showSend(); stopPlayback();
+  const r = await fetch("/api/turn/stop", { method: "POST" }).catch(() => null);
+  if (!r?.ok) { stopping = false; showSend(); toast("멈추지 못했어요"); }
+});
+// The reply still coming is left behind (a new conversation, another one opened, this one deleted).
+function dropTurn() { turnId++; stopPlayback(); answering = 0; showSend(); }
 const grow = () => {
   say.style.height = "auto";
   const border = say.offsetHeight - say.clientHeight; // scrollHeight leaves the border out
   say.style.height = `${Math.min(say.scrollHeight + border, 200)}px`; // as #say's max-height
   const was = send.disabled;
-  send.disabled = !say.value.trim() && !attached.length;
+  showSend();
   if (was && !send.disabled) { send.classList.remove("pop"); void send.offsetWidth; send.classList.add("pop"); } // something to send now
 };
 
@@ -1718,15 +1751,29 @@ async function loadConversations() {
     b.querySelector(".name").textContent = c.title;
     b.querySelector(".sub").textContent = now ? t("지금 대화. {when}", { when: clock(c.t) }) : clock(c.t);
     if (now) b.setAttribute("aria-current", "true");
-    b.addEventListener("click", () => openConversation(c.id, now));
+    b.insertAdjacentHTML("beforeend", CHEV);
+    b.addEventListener("click", () => { if (b.held) b.held = false; else openConversation(c.id, now); }); // the click that ends a hold is not a tap
+    holdable(b, () => liftMenu(b, c.title, [["대화 삭제", "delete", () => deleteConversation(c.id, now), "danger"]])); // home.js
     return b;
   }) : [el("div", "loading", "아직 없어요")]));
+}
+// 대화 삭제 (a row held down, or right-clicked): off the list at once, with 되돌리기 for a moment (the server keeps
+// it a minute). The one going on leaves an empty conversation; brought back, it is the one going on again.
+async function deleteConversation(id, now) {
+  if (!(await post("/api/conversation/delete", { id })).ok) { toast("대화를 지우지 못했어요"); return; }
+  if (now) { dropTurn(); clearTranscript(); shownConversation = null; pinNotes(null); }
+  loadConversations();
+  toast("대화를 지웠어요", async () => {
+    if (!(await post("/api/conversation/restore", { id })).ok) { toast("되돌리지 못했어요"); return; }
+    if (now && (await post("/api/conversation/open", { id })).ok) { dropTurn(); await restoreConversation(id); }
+    loadConversations();
+  });
 }
 async function openConversation(id, now) {
   if (!now) {
     const res = await fetch("/api/conversation/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
     if (!res?.ok) { toast("대화를 열지 못했어요"); return; }
-    turnId++; stopPlayback();
+    dropTurn();
   }
   if (!now || shownConversation !== id) await restoreConversation(id);
   showChat(); ready();
@@ -1776,6 +1823,7 @@ function noteRow(n, sub, from = null) {
   b.type = "button"; b.dataset.path = n.path;
   b.querySelector(".name").textContent = n.title;
   b.querySelector(".sub").textContent = sub;
+  b.insertAdjacentHTML("beforeend", CHEV);
   b.addEventListener("click", () => openNote(n.path, from ?? page())); // back goes to the list it is in
   return b;
 }
@@ -1805,8 +1853,16 @@ async function openNote(path, from = page()) {
   body.replaceChildren(...parts);
 }
 
+// 되돌리기 after a memo is saved (here, or in 홈's widget): its commit is reverted, and its words are given back to
+// be written on.
+async function undoMemo(path, giveBack) {
+  if (!(await post("/api/notes/memo/undo", { path })).ok) { toast("되돌리지 못했어요"); return; }
+  giveBack();
+  loadNotes(); loadDash();
+}
 // A memo: written here, saved at once as a note in inbox/ (POST /api/notes/memo), sorted by the librarian later.
-function memoForm(done) {
+// giveBack(words): 되돌리기 opens it again with what was written.
+function memoForm(done, giveBack) {
   const box = el("div", "memo");
   const area = el("textarea");
   area.placeholder = "떠오른 것을 적어 두세요"; area.setAttribute("aria-label", "메모");
@@ -1818,7 +1874,7 @@ function memoForm(done) {
     save.disabled = false; save.textContent = t("저장");
     if (!r.ok) { toast("저장하지 못했어요"); return; }
     area.value = "";
-    toast("정리 전에 넣었어요");
+    toast("정리 전에 넣었어요", () => undoMemo(r.path, () => giveBack(words)));
     loadNotes();
     done();
   }, "play primary");
@@ -1826,10 +1882,11 @@ function memoForm(done) {
   box.append(area, actions(save));
   return box;
 }
-function openMemo(from = page()) {
+function openMemo(from = page(), words = "") {
   openPage("memo", null, from);
-  const form = memoForm(closePage);
+  const form = memoForm(closePage, (w) => openMemo(from, w));
   $("devices-body").replaceChildren(backButton(), text("h1", "", "메모"), text("p", "lede", "정리 전에 들어가고, 까치가 노트를 정리할 때 알맞은 곳으로 옮겨요."), form);
+  form.querySelector("textarea").value = words;
   form.querySelector("textarea").focus();
 }
 $("new-memo").addEventListener("click", () => openMemo());

@@ -134,7 +134,7 @@
   /* in the conversation, the conversation is the screen, with ‹ back (to the main page it was opened
      from) and + over it */
   #top { width: 100%; max-width: calc(var(--column) + 40px); margin: 0 auto; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; }
-  /* the home, in the composer next to the photo button: reachable or not, and how many devices are on */
+  /* whether home answers, in the composer next to the photo button, and only when it does not (app.js, renderHome) */
   #home {
     min-width: 0; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
     border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: inherit; font-size: var(--t-sm); cursor: pointer;
@@ -188,13 +188,14 @@
      shelf) and 그래프 (notes.js) */
   .notes-mode { margin: 0 0 12px; }
   #tab-notes:not([data-mode=list]) .mode-list, #tab-notes:not([data-mode=topics]) .mode-topics, #tab-notes:not([data-mode=graph]) .mode-graph { display: none; }
-  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 12px 6px; } /* 12px between rows: each chip's 44px to tap is its own */
   #devices-body > .tag-row { margin-top: 12px; }
   #devices-body > :is(.actions, .tag-row) + .group { margin-top: 20px; }
-  .tag-row .chip { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
+  .tag-row .chip { gap: 6px; }
   .tag-row .chip small { font-size: inherit; color: var(--muted); font-variant-numeric: tabular-nums; }
   /* the graph: notes as dots by shelf, sized by how linked they are; a link a line, the notes of a
-     topic a fainter dashed one. On `surface`, the names of the most linked always, the rest when near */
+     topic a fainter dashed one. On `surface`, the names of the most linked at first, the rest when near, and
+     only where one does not run into another (notes.js gives a note `named`) */
   .graph { position: relative; height: min(64vh, 560px); min-height: 320px; border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   .graph.small { height: 240px; min-height: 0; }
   .graph svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -205,7 +206,7 @@
   .graph .node { cursor: pointer; }
   .graph .node circle { stroke: var(--surface); stroke-width: 1.5; }
   .graph .node text { fill: var(--text); stroke: var(--surface); stroke-width: 3px; paint-order: stroke; text-anchor: middle; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out); }
-  .graph :is(.hub, .center) text, .graph svg.near text, .graph.small text, .graph .node.on text { opacity: 1; }
+  .graph .node:is(.named, .on) text { opacity: 1; }
   .graph .center circle { stroke: var(--text); stroke-width: 2.5; }
   .graph svg.focus :is(.node:not(.on), line:not(.on)) { opacity: .25; }
   .graph svg.focus line.on { stroke-opacity: .9; }
@@ -216,11 +217,10 @@
   .graph-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .graph-legend i { width: 9px; height: 9px; border-radius: 50%; }
   /* a note's page: 이 노트로 대화, its topic and its tags under the heading; its neighbours under the text */
-  .note-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }
+  .note-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; margin: 12px 0 8px; }
   .note-tools .play { margin: 0 4px 0 0; }
-  .note-tools .chip { min-height: 32px; }
   /* notes a message is about: over the text box until sent, then over the words in your bubble */
-  .note-refs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .note-refs { display: flex; flex-wrap: wrap; gap: 12px 6px; margin-bottom: 8px; }
   .chip.note-ref { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
   .chip.note-ref span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip.note-ref svg { flex: none; width: 14px; height: 14px; }
@@ -448,7 +448,13 @@
   .gallery-item .actions { margin-top: 12px; }
   .gallery-item .dash-grid { pointer-events: none; }
   /* the weather and calendar pages */
-  .hours { display: flex; gap: 18px; overflow-x: auto; padding: 14px; border-radius: var(--r-md); background: var(--surface); scrollbar-width: none; }
+  /* the hours: a strip that scrolls sideways in its `surface`, the last one in sight fading out where more follow */
+  .hours { border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+  .hours-in {
+    display: flex; gap: 18px; overflow-x: auto; padding: 14px 36px 14px 14px; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .hours-in::-webkit-scrollbar { display: none; }
   .hours span { display: grid; justify-items: center; gap: 6px; flex: none; font-size: var(--t-sm); }
   .hours svg, .device .wx svg { width: 24px; height: 24px; }
   .now-weather { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; }
@@ -472,9 +478,14 @@
   .cal-times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .cal-times[hidden] { display: none; }
   .w-edit .group + .group { margin-top: 12px; }
-  button.chip { font: inherit; font-size: var(--t-sm); background: transparent; cursor: pointer; }
+  /* a chip that is pressed (a note under a reply, a tag, a topic): 32px to see, 44px to tap */
+  button.chip { position: relative; min-height: 32px; display: inline-flex; align-items: center; font: inherit; font-size: var(--t-sm); background: transparent; cursor: pointer; }
+  button.chip::before { content: ""; position: absolute; inset: -7px 0; } /* from inside its border: 6px past it above and below */
   @media (hover: hover) { button.chip:hover { color: var(--text); border-color: var(--muted); } button.chip.changed:hover { color: var(--accent); } }
   .conv.current .name { font-weight: 600; }
+  /* a conversation is held down for its menu (대화 삭제): no selection or callout under the finger; lifted, it is on `surface` */
+  .conv { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .hold button.ghost { background: var(--surface); }
   /* a page comes 12px from the right; going back, what it was opened from comes 12px from the left.
      Nothing plays when the app opens or a tab is pressed. Reduced motion: the fade only */
   @keyframes in-fade { from { opacity: 0; } }
@@ -568,7 +579,7 @@
   .working[hidden] { display: none; }
   .working .dots { color: var(--accent); }
   .working .label:empty { display: none; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px 6px; margin-top: -2px; }
   .chips:empty { display: none; }
   .chip { font-size: var(--t-sm); color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px 8px; }
   .chip.changed { color: var(--accent); background: var(--accent-soft); border-color: transparent; font-weight: 600; }
@@ -659,7 +670,8 @@
     padding: 8px 10px 4px; border: 0; border-radius: 0; background: transparent; color: var(--text);
     max-height: 200px; outline: none; word-break: keep-all; overflow-wrap: anywhere;
   }
-  #compose .tools { display: flex; align-items: center; gap: 6px; }
+  #say::placeholder { color: var(--muted); } /* as 홈's box: the browser's own grey is under 4.5:1 here */
+  #compose .tools { display: flex; align-items: center; gap: 6px; min-width: 0; } /* min-width: on a narrow phone the words between the buttons are cut, the row does not run past the card */
   #compose .tools #mic { margin-left: auto; }
   #send {
     flex: none; width: 44px; height: 44px; border-radius: var(--r-pill); border: 0; cursor: pointer;
@@ -668,6 +680,9 @@
   }
   #send svg { width: 20px; height: 20px; }
   #send:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
+  /* while Kkachi answers and nothing is typed, send is the stop button (app.js, showSend): a filled square */
+  #send svg.stop, #send.stop svg:not(.stop) { display: none; }
+  #send.stop svg.stop { display: block; }
 
   /* mic: tap to start, tap again (or let go after holding) to stop */
   #mic {
@@ -752,17 +767,18 @@
   #widget-settings .form { padding-top: 14px; } /* no heading above its field, as in a 연결 form */
   /* rows that hold a control: a small two-way segment, or a slider between the name and its value */
   .segment.mini { min-width: 168px; }
-  .segment.mini label { min-height: 40px; font-size: var(--t-sm); }
+  .segment.mini label { font-size: var(--t-sm); }
   .device.slider { grid-template-columns: auto minmax(0, 1fr) auto; }
   #voice-row { grid-template-columns: minmax(0, 1fr) auto; } /* no picture: the chevron at the end */
   #tts-engine { margin-top: 16px; }
   .voice .sub:empty { display: none; } /* Supertonic's voices: the engine's note says it */
   .voice .sub { display: block; font-size: var(--t-sm); color: var(--muted); margin-top: 2px; }
   .play {
-    border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: var(--r-pill);
+    position: relative; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: var(--r-pill);
     padding: 7px 12px; font-size: var(--t-sm); cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease-out);
   }
+  .play::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) 0; } /* 44px to tap, whatever its height to see (32px; 40px among actions) */
   @media (hover: hover) { .play:hover { background: var(--surface); } }
   .play:active { background: var(--line); }
   .row { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--r-md); padding: 12px 14px; }
@@ -770,6 +786,8 @@
   output { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--t-sm); }
   .segment { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-radius: var(--r-md); padding: 3px; }
   .segment.two { grid-template-columns: repeat(2, 1fr); }
+  /* in a group its track is the group's own `surface`: a hairline round it, or the part not chosen is only grey words */
+  :root:not([data-glass]) .group .segment { box-shadow: inset 0 0 0 1px var(--line); }
   /* 외형 › 테마: each theme as a small page in its own colours and font (data-look), the one in use ringed;
      pressed, it gives a little and 테마 고르기 grows out of it (looks.js) */
   .looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
@@ -892,6 +910,7 @@
     width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
     background: var(--bg); color: var(--text); font: inherit; font-size: max(16px, var(--t-base));
   }
+  .field :is(input, textarea)::placeholder { color: var(--muted); }
   .field textarea { min-height: 72px; resize: vertical; font-family: ui-monospace, monospace; font-size: max(16px, var(--t-sm)); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .actions .play { min-height: 40px; padding: 8px 16px; font-size: var(--t-base); }
@@ -919,6 +938,12 @@
   }
   #toast { translate: 0 -8px; transition: opacity var(--dur) var(--ease-out), translate var(--dur) var(--ease-out); } /* it comes down from the top edge */
   #toast.show { opacity: 1; translate: 0 0; }
+  /* with 되돌리기 (app.js, toast): its button after the words, 44px to tap; as wide as its words, up to the screen */
+  #toast { display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px); }
+  #toast.act.show { pointer-events: auto; }
+  #toast .undo { position: relative; flex: none; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  #toast .undo::before { content: ""; position: absolute; inset: -14px -12px; }
+  #toast:not(.show) .undo { visibility: hidden; } /* gone with it: not left for Tab to find */
   @media (prefers-reduced-motion: reduce) { #toast { translate: none; } }
   #diag { display: none; font: 11px/1.35 ui-monospace, monospace; color: var(--muted); padding: 8px 12px; max-height: 22vh; overflow: auto; white-space: pre-wrap; }
   body.debug #diag { display: block; }
@@ -1006,7 +1031,7 @@
         <svg data-icon="mic"></svg>
       </button>
       <button id="send" type="submit" aria-label="보내기" disabled>
-        <svg data-icon="arrow_upward"></svg>
+        <svg data-icon="arrow_upward"></svg><svg data-icon="stop_fill" class="stop"></svg>
       </button>
     </div>
   </form>

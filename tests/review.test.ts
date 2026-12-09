@@ -120,6 +120,22 @@ test("an interrupted search reaches idle review without a save request; an uncha
   expect(git(bare, "rev-list", "--count", "main", "--", "search.md")).toBe("1");
 }, 120_000); // two turns and two reviews
 
+test("the stop button: a turn being answered ends as stopped; one still waiting its turn never reaches Pi", async () => {
+  const events: import("../src/turn").TurnEvent[] = [];
+  const answering = turns.runTurn("[test hold] a long job", (e) => events.push(e));
+  await until(() => events.some((e) => e.type === "delta"));
+  await turns.stopTurn();
+  await answering;
+  expect(events.map((e) => e.type)).toEqual(["delta", "sentence", "done"]);
+  expect(events.at(-1)).toMatchObject({ type: "done", commit: null, stopped: true });
+  events.length = 0;
+  const waiting = turns.runTurn("never asked", (e) => events.push(e));
+  await turns.stopTurn(); // before it has synced the notes and reached Pi
+  await waiting;
+  expect(events).toEqual([{ type: "done", sources: [], changed: [], titles: {}, commit: null, stopped: true }]);
+  await turns.stopTurn(); // nothing going on: nothing to stop
+});
+
 test("reject edits to repo rules and keep the batch for retry", async () => {
   writeFileSync(join(data, "invalid"), "");
   const head = git(repo, "rev-parse", "HEAD");

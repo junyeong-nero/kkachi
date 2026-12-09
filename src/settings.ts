@@ -60,6 +60,9 @@ if (stored.calendarUrl && !stored.calendarSource) current.calendarSource = "ical
 // From before: no engine chosen, or the device's own voice (gone: it was silent on iPhones while their
 // microphone was open), so this computer's when it was chosen before, else online.
 if (!stored.tts || stored.tts === "device") current.tts = stored.voiceBy?.local || config.tts.provider === "supertonic" ? "local" : "edge";
+// From before: the weather's place, saved from a device's location, was named 현재 위치, as if it followed that
+// device about. It is where the device was then.
+if (current.place && /^(현재 위치|Current location)$/.test(current.place.name)) current.place = { ...current.place, name: current.lang === "en" ? "Saved location" : "저장한 위치" };
 
 export const settings = () => current;
 

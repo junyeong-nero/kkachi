@@ -59,18 +59,19 @@ async function accessToken(s: GoogleSignIn, now: number, stale?: string): Promis
   return minting;
 }
 
-/** A Calendar API answer, or null for a calendar that is gone. body: sent as JSON with POST. */
-async function get(path: string, s: GoogleSignIn, now: number, body?: object): Promise<any> {
+/** A Calendar API answer, or null for a calendar that is gone (and for DELETE, which answers nothing). body:
+ * sent as JSON with POST. */
+async function get(path: string, s: GoogleSignIn, now: number, body?: object, method = body ? "POST" : "GET"): Promise<any> {
   let token = await accessToken(s, now);
   for (let again = true; ; again = false) {
     const r = await fetch(API + path, {
       headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, signal: AbortSignal.timeout(10_000),
-      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+      method, ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (r.status === 401 && again) { token = await accessToken(s, now, token); continue; } // expired early or revoked: once more with a new one
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`google calendar ${r.status}`);
-    return r.json();
+    return r.status === 204 ? null : r.json();
   }
 }
 
@@ -110,4 +111,9 @@ export async function googleEvents(s: GoogleSignIn, ids: string[], from: number,
 /** An event added to the main calendar, as the Calendar API takes it (summary, start, end, location). */
 export async function googleAddEvent(s: GoogleSignIn, event: object, now = Date.now()) {
   return get("/calendars/primary/events", s, now, event);
+}
+
+/** An event taken off the main calendar again (되돌리기 after 일정 추가). */
+export async function googleRemoveEvent(s: GoogleSignIn, id: string, now = Date.now()) {
+  return get(`/calendars/primary/events/${encodeURIComponent(id)}`, s, now, undefined, "DELETE");
 }

@@ -7,8 +7,8 @@ import { modelOrder } from "./models";
 import { settings, THINKING, updateSettings, VOICES } from "./settings";
 import { speechReady, synthesize, transcribe } from "./speech";
 import { say } from "./i18n";
-import { applyThinking, currentSession, reloadAgent, modelChoices, newConversation, openConversation, runTurn, startConversation } from "./turn";
-import { conversations, fileOf, idOf, newestId, transcript } from "./conversations";
+import { applyThinking, currentSession, reloadAgent, modelChoices, newConversation, openConversation, runTurn, startConversation, stopTurn } from "./turn";
+import { conversations, emptyTrash, fileOf, idOf, newestId, putBack, setAside, transcript } from "./conversations";
 import { answerMcpLogin, cancelMcpLogin, currentMcpLogin, mcpLoginShown, startMcpLogin } from "./mcp-login";
 import { addOwn, addSuggested, enableServer, forget, listServers, removeServer, suggestions } from "./mcp-servers";
 import { accounts, answerLogin, cancelLogin, currentLogin, loginShown, saveKey, signOut, startLogin } from "./accounts";
@@ -20,7 +20,8 @@ import { routeFor, startServices } from "./services";
 import { ensureSpeechServers } from "./speech-servers";
 import { callTool, connections } from "./mcp-bridge";
 import { listNotes, memoNote, noteGraph, notePaths, readNote, searchNotes } from "./notes";
-import { addEvent, calendarEvents, monthEvents } from "./calendar";
+import { memory } from "./memory";
+import { addEvent, calendarEvents, monthEvents, removeEvent } from "./calendar";
 import { googleCalendars, googleSignIn } from "./google-calendar";
 import { forecast, places } from "./weather";
 
@@ -44,6 +45,8 @@ import type { ServerWebSocket } from "bun";
 const web = join(import.meta.dir, "web");
 const SESSIONS = join(config.dataDir, "pi-sessions"); // Kkachi Home's conversations, one file each (src/pi.ts)
 const currentId = async () => { const f = await currentSession(); return f ? idOf(f) : newestId(SESSIONS); };
+emptyTrash(SESSIONS); // conversations deleted just before a restart
+const memos = new Map<string, string>(); // the memos saved since core started, each with its commit: what 되돌리기 may undo
 
 // A service's own socket (the devices page's), forwarded both ways from core's address.
 type Relay = { target: string; up?: WebSocket; queue: (string | Buffer)[] };
@@ -165,9 +168,17 @@ Bun.serve({
 
       // the calendar page's 일정 추가: to the signed-in Google account's main calendar
       if (req.method === "POST" && pathname === "/api/calendar/event") {
-        try { await addEvent(config.agentDir, config.timeZone, await req.json()); }
+        let id: string;
+        try { id = await addEvent(config.agentDir, config.timeZone, await req.json()); }
         catch (err) { return Response.json({ error: (err as Error).message }, { status: 400 }); }
         log("calendar_add", {}); // what it says stays out of the log
+        return Response.json({ ok: true, id });
+      }
+      // 되돌리기 after it: an event added here is taken off the calendar again
+      if (req.method === "POST" && pathname === "/api/calendar/event/undo") {
+        try { await removeEvent(config.agentDir, String((await req.json().catch(() => ({})))?.id ?? "")); }
+        catch (err) { return Response.json({ error: (err as Error).message }, { status: 400 }); }
+        log("calendar_undo", {});
         return Response.json({ ok: true });
       }
       if (req.method === "POST" && pathname === "/api/settings") {
@@ -244,6 +255,19 @@ Bun.serve({
         log("open_conversation", { id: idOf(file) });
         return new Response(null, { status: 204 });
       }
+      // 대화's 대화 삭제 and its 되돌리기 (src/conversations.ts). The one going on is left first: Pi starts a new one.
+      if (req.method === "POST" && (pathname === "/api/conversation/delete" || pathname === "/api/conversation/restore")) {
+        const id = String((await req.json().catch(() => ({})))?.id ?? "");
+        if (pathname.endsWith("/restore")) {
+          if (!putBack(SESSIONS, id)) return new Response("no such conversation", { status: 404 });
+        } else {
+          if (!fileOf(SESSIONS, id)) return new Response("no such conversation", { status: 404 });
+          if (id === await currentId()) await newConversation();
+          setAside(SESSIONS, id);
+        }
+        log(pathname.endsWith("/restore") ? "restore_conversation" : "delete_conversation", { id });
+        return new Response(null, { status: 204 });
+      }
 
       // A memo from the 노트 tab: a new note in inbox/, written and committed (and pushed, with sync on) by
       // the memory service at once, as its own commit; the librarian sorts it on its next tidy.
@@ -251,8 +275,20 @@ Bun.serve({
         const text = String((await req.json().catch(() => ({})))?.text ?? "").trim();
         if (!text || text.length > 20_000) return Response.json({ error: "empty or too long" }, { status: 400 });
         const { path, content } = memoNote(text, new Date(), config.timeZone, notePaths(config.memoryDir));
-        await callTool("memory", "memory_write", { path, content, summary: `메모: ${text.split("\n")[0].slice(0, 60)}` });
+        const made = await callTool("memory", "memory_write", { path, content, summary: `메모: ${text.split("\n")[0].slice(0, 60)}` });
+        memos.set(path, made.match(/\(commit (\w+)\)/)?.[1] ?? "");
         log("memo", { path });
+        return Response.json({ path });
+      }
+      // 되돌리기 after it: the memo's commit is reverted, as "forget that" reverts a turn's (memory_undo), while it is
+      // still the last thing saved. After anything else, undoing would take that back instead: refused.
+      if (req.method === "POST" && pathname === "/api/notes/memo/undo") {
+        const path = String((await req.json().catch(() => ({})))?.path ?? ""), commit = memos.get(path);
+        if (!commit) return Response.json({ error: "no such memo" }, { status: 404 });
+        memos.delete(path);
+        if (!(await memory.head()).startsWith(commit)) return Response.json({ error: "the notes have changed since" }, { status: 409 });
+        await callTool("memory", "memory_undo");
+        log("memo_undo", { path });
         return Response.json({ path });
       }
 
@@ -317,6 +353,13 @@ Bun.serve({
           })
           .finally(() => record.finish());
         return streamTurn(record, 0);
+      }
+
+      // The stop button: the turn being answered stops (src/turn.ts); its stream then ends as any turn's does.
+      if (req.method === "POST" && pathname === "/api/turn/stop") {
+        await stopTurn();
+        log("stop_turn");
+        return new Response(null, { status: 204 });
       }
 
       if (req.method === "POST" && pathname === "/api/log") {

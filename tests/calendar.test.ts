@@ -4,7 +4,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addEvent, calendarEvents, eventsIn, icsUrl, monthEvents, todayStart, upcoming } from "../src/calendar";
+import { addEvent, calendarEvents, eventsIn, icsUrl, monthEvents, removeEvent, todayStart, upcoming } from "../src/calendar";
 import { googleCalendars, googleSignIn } from "../src/google-calendar";
 
 const TZ = "Asia/Seoul";
@@ -106,6 +106,7 @@ function google(good: string[]) {
     if (url.endsWith(".ics")) return new Response(cal("DTSTART:20261207T050000Z\nDTEND:20261207T060000Z\nSUMMARY:iCal 점심"));
     if (!good.includes(auth?.replace("Bearer ", "") ?? "")) return new Response("", { status: 401 });
     if (init?.method === "POST" && url.endsWith("/calendars/primary/events")) return Response.json({ id: "new" });
+    if (init?.method === "DELETE" && url.endsWith("/calendars/primary/events/new")) return new Response(null, { status: 204 });
     if (url.includes("/users/me/calendarList")) return Response.json({ items: LIST });
     const id = decodeURIComponent(url.match(/\/calendars\/([^/]+)\/events\?/)?.[1] ?? "");
     return EVENTS[id] ? Response.json({ items: EVENTS[id] }) : new Response("", { status: 404 });
@@ -268,4 +269,20 @@ test("일정 추가: into the main Google calendar, timed in Kkachi's zone or al
   expect(await no({ start: "16:00", end: "15:00" })).toBe("끝나는 시간이 시작보다 늦어야 해요");
   expect(await no({ allDay: true, endDate: "2026-12-16" })).toBe("끝나는 날이 시작보다 빨라요");
   expect(await no({}, agentDir(null))).toBe("Google 캘린더에 로그인해야 일정을 더할 수 있어요");
+});
+
+test("일정 추가's 되돌리기: the event just added is taken off again, once; no other event can be", async () => {
+  const t0 = Date.now(), dir = signedIn("pi-token", "r7", t0 + 30 * 60_000);
+  const g = google(["pi-token"]);
+  const id = await withFetch(g.fake, () => addEvent(dir, TZ, { title: "치과", date: "2026-12-17", allDay: true }));
+  expect(id).toBe("new");
+  await withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0)); // 홈's, cached
+  const undo = (which: string) => withFetch(g.fake, () => removeEvent(dir, which)).then(() => "removed", (err) => err.message);
+  expect(await undo("a")).toBe("되돌릴 일정이 없어요"); // one that was there before
+  expect(await undo(id)).toBe("removed");
+  expect(g.calls.at(-1)!.url.endsWith("/calendars/primary/events/new")).toBe(true);
+  expect(await undo(id)).toBe("되돌릴 일정이 없어요");
+  const before = g.calls.length;
+  await withFetch(g.fake, () => calendarEvents(shown, dir, TZ, t0 + 1000)); // read anew: something was taken off
+  expect(g.calls.length).toBeGreaterThan(before);
 });

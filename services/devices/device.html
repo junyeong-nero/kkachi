@@ -176,11 +176,8 @@
   @media (prefers-reduced-motion: reduce) { #talk::before { transform: scale(1.03); transition: none; } #talk, #talk:disabled { animation: none; scale: none; } .dot.retry { animation: none; } }
 
   /* the input environment at a glance: which senses are on, and which one Kkachi is using now.
-     Anyone in the room can see it */
-  #senses {
-    display: inline-flex; gap: 4px; padding: 4px; margin: 0; border: 0; border-radius: var(--r-pill);
-    background: var(--surface); color: var(--text);
-  }
+     Anyone in the room can see it. Marks in a row with nothing round them: on a pill they looked like buttons */
+  #senses { display: inline-flex; gap: 4px; margin: 0; color: var(--text); }
   .sense { width: 40px; height: 36px; display: grid; place-items: center; border-radius: var(--r-pill); transition: background-color 120ms var(--ease-out); }
   .sense svg { width: 20px; height: 20px; }
   .sense.off { color: var(--muted); opacity: .4; }
@@ -747,6 +744,15 @@ let mic = null, frames = [], recording = false, recordStart = 0, maxTimer = null
 // listening, and how to use it is its label, so neither is logged.
 const QUIET = ["누른 채로 말하고, 떼면 보내요", "듣고 있어요. 떼면 보내요", "보내는 중…"];
 const hint = (text) => { if (!QUIET.includes(text)) activity(text); };
+// A tap, not a hold: how the pad is used, on the status line for a few seconds. Its label says so only to a
+// screen reader, and someone new to the room taps it once: before, nothing answered that.
+let taught = 0;
+function teach() {
+  const how = "누른 채로 말하고, 떼면 보내요";
+  status(how);
+  clearTimeout(taught);
+  taught = setTimeout(() => { if ($("status").textContent === t(how)) status(""); }, 4000);
+}
 
 // The mic stays open once allowed: this device sits in one place for this job.
 async function openMic() {
@@ -794,7 +800,7 @@ async function stopTalking() {
   if (!recording) return;
   recording = false; clearTimeout(maxTimer);
   $("talk").classList.remove("recording"); $("talk").style.setProperty("--level", "0");
-  if (performance.now() - recordStart < MIN_MS || frames.length < 2) { hint("누른 채로 말하고, 떼면 보내요"); setBusy("talk", null); return; }
+  if (performance.now() - recordStart < MIN_MS || frames.length < 2) { teach(); setBusy("talk", null); return; }
   setBusy("talk", null);
   const at = Date.now();
   const wav = await toBase64(encodeWav(frames, audio.sampleRate, RATE));

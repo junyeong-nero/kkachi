@@ -4,7 +4,7 @@
 // Read only. Repeating events are expanded for the common rules (RRULE FREQ DAILY/WEEKLY/MONTHLY/YEARLY
 // with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY), with EXDATE and moved occurrences (RECURRENCE-ID).
 
-import { googleAddEvent, googleEvents, googleSignIn } from "./google-calendar";
+import { googleAddEvent, googleEvents, googleRemoveEvent, googleSignIn } from "./google-calendar";
 
 export type CalEvent = { title: string; start: string; end: string; allDay: boolean; location?: string };
 
@@ -242,8 +242,10 @@ export async function monthEvents(c: CalendarChoice, agentDir: string, tz: strin
 }
 
 export type NewEvent = { title: string; date: string; allDay: boolean; start?: string; end?: string; endDate?: string; location?: string };
-/** An event added to the signed-in Google account's main calendar; 홈 reads its calendar anew after. */
-export async function addEvent(agentDir: string, tz: string, e: NewEvent) {
+const added = new Set<string>(); // the events added here since core started: the only ones 되돌리기 may take off again
+/** An event added to the signed-in Google account's main calendar; 홈 reads its calendar anew after. Returns
+ * its id, for 되돌리기. */
+export async function addEvent(agentDir: string, tz: string, e: NewEvent): Promise<string> {
   const google = googleSignIn(agentDir);
   if (!google) throw new Error("Google 캘린더에 로그인해야 일정을 더할 수 있어요");
   const day = /^\d{4}-\d{2}-\d{2}$/, time = /^\d{2}:\d{2}$/, title = String(e.title ?? "").trim();
@@ -253,10 +255,22 @@ export async function addEvent(agentDir: string, tz: string, e: NewEvent) {
   if (endDate < e.date) throw new Error("끝나는 날이 시작보다 빨라요");
   if (!e.allDay && (!time.test(e.start ?? "") || !time.test(e.end ?? "") || `${endDate}T${e.end}` <= `${e.date}T${e.start}`)) throw new Error("끝나는 시간이 시작보다 늦어야 해요");
   const next = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + dayMs).toISOString().slice(0, 10); // all-day: the day after, as Google wants
-  await googleAddEvent(google, {
+  const made = await googleAddEvent(google, {
     summary: title, ...(e.location?.trim() ? { location: e.location.trim().slice(0, 500) } : {}),
     start: e.allDay ? { date: e.date } : { dateTime: `${e.date}T${e.start}:00`, timeZone: tz },
     end: e.allDay ? { date: next(endDate) } : { dateTime: `${endDate}T${e.end}:00`, timeZone: tz },
   });
+  googleCache = null;
+  const id = String(made?.id ?? "");
+  if (id) added.add(id);
+  return id;
+}
+
+/** 되돌리기 after 일정 추가: an event added here is taken off the calendar again. */
+export async function removeEvent(agentDir: string, id: string) {
+  const google = googleSignIn(agentDir);
+  if (!google || !added.has(id)) throw new Error("되돌릴 일정이 없어요");
+  await googleRemoveEvent(google, id);
+  added.delete(id);
   googleCache = null;
 }

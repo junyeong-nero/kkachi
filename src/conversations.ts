@@ -1,6 +1,6 @@
 // Kkachi Home's conversations, read from Pi's session files (data/pi-sessions, one JSONL file per
 // conversation). The app lists them on its 대화 tab and shows the open one again when it is reopened.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 export type PastTurn = {
@@ -87,4 +87,26 @@ export function conversations(dir: string, limit = 50): ConversationSummary[] {
 
 export function transcript(dir: string, id: string | null): PastTurn[] {
   return id && fileOf(dir, id) ? read(dir, id) : [];
+}
+
+// A conversation deleted in 대화: its file is set aside under another name (no longer listed, nor continued by
+// Pi) for a minute, while the app offers 되돌리기, and then removed. One left over by a restart goes at the next.
+const DELETED = ".deleted";
+const leaving = new Map<string, ReturnType<typeof setTimeout>>();
+export function setAside(dir: string, id: string, keepMs = 60_000): boolean {
+  const file = fileOf(dir, id);
+  if (!file) return false;
+  renameSync(file, join(dir, id + DELETED));
+  cache.delete(id);
+  leaving.set(id, setTimeout(() => { leaving.delete(id); rmSync(join(dir, id + DELETED), { force: true }); }, keepMs));
+  return true;
+}
+export function putBack(dir: string, id: string): boolean {
+  if (!leaving.has(id)) return false;
+  clearTimeout(leaving.get(id)); leaving.delete(id);
+  renameSync(join(dir, id + DELETED), join(dir, `${id}.jsonl`));
+  return true;
+}
+export function emptyTrash(dir: string) {
+  try { for (const f of readdirSync(dir)) if (f.endsWith(DELETED)) rmSync(join(dir, f), { force: true }); } catch {} // no conversations yet
 }

@@ -6,10 +6,22 @@ import { join } from 'node:path';
 const send = e => console.log(JSON.stringify(e));
 const data = process.env.KKACHI_DATA_DIR;
 if (!process.argv.includes('--no-session')) writeFileSync(join(data, 'test-pi.pid'), String(process.pid));
+let held = false; // a prompt left half answered until it is aborted ([test hold])
 for await (const line of createInterface({ input: process.stdin })) {
   const cmd = JSON.parse(line);
   send({ type: 'response', id: cmd.id, success: true });
+  if (cmd.type === 'abort' && held) {
+    held = false;
+    send({ type: 'message_end', message: { role: 'assistant', stopReason: 'aborted' } });
+    send({ type: 'agent_settled', aborted: true });
+  }
   if (cmd.type !== 'prompt') continue;
+  if (cmd.message.includes('[test hold]')) {
+    held = true;
+    send({ type: 'message_start', message: { role: 'assistant' } });
+    send({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: 'half an ' } });
+    continue;
+  }
   let answer = 'answer';
   if (process.argv.includes('--tools')) {
     const turns = readFileSync(join(data, 'conversation.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);

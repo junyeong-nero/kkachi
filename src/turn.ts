@@ -21,10 +21,11 @@ export type TurnEvent =
   | { type: "tool"; id: string; name: string; args?: string; state: "start" | "ok" | "error"; ms?: number } // a tool call and how it ended
   | { type: "photo"; data: string; mimeType: string }      // an image a tool returned (a device photo), shown under the reply, not kept
   | { type: "end"; reason: "done" | "handoff" } // stop listening after speaking
-  | { type: "done"; sources: string[]; changed: string[]; titles: Record<string, string>; commit: string | null }
+  | { type: "done"; sources: string[]; changed: string[]; titles: Record<string, string>; commit: string | null; stopped?: boolean } // stopped: it was cut short (the stop button, or a newer message)
   | { type: "error"; message: string; issue?: ReviewIssue };
 
 let currentTurn: Promise<void> | null = null;
+let stopped: Promise<void> | null = null; // the turn the stop button was pressed for
 const MAX_SPOKEN_SENTENCES = 2; // long replies are tiring to listen to; the rest is shown on screen
 
 // ---- the long-lived conversation agent ----
@@ -62,6 +63,14 @@ export async function newConversation() {
   if (currentTurn) await agent?.abort();
   await queue;
   await (await conversation()).newSession();
+}
+
+/** The stop button (Kkachi Home): the turn being handled stops. What it already changed is still committed;
+ * one that has not reached Pi yet never does. */
+export async function stopTurn() {
+  if (!currentTurn) return;
+  stopped = currentTurn;
+  await agent?.abort();
 }
 
 /** The conversation going on now: Pi's session file, or, before Pi has started, the one it will continue. */
@@ -179,7 +188,7 @@ export async function runTurn(text: string, emit: (e: TurnEvent) => void, images
         if (e.type === "done") saved = e.changed;
         if (e.type === "error") issue = e.issue;
         emit(e);
-      });
+      }, () => stopped === turn);
     } finally {
       // Once per submitted turn, not once per model fallback or stream reconnect.
       queueForReview({ t, user: said, reply, saved, issue });
@@ -201,7 +210,7 @@ export function inTurnQueue<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 
-async function doTurn(text: string, said: string, images: PiImage[], header: string, emit: (e: TurnEvent) => void) {
+async function doTurn(text: string, said: string, images: PiImage[], header: string, emit: (e: TurnEvent) => void, stopped: () => boolean) {
   try {
     await memory.sync();
   } catch (err) {
@@ -212,6 +221,7 @@ async function doTurn(text: string, said: string, images: PiImage[], header: str
   // Retry on the next model when a model is rate-limited before saying anything.
   for (let attempt = 0; ; attempt++) {
     const pi = await conversation();
+    if (stopped()) { emit({ type: "done", sources: [], changed: [], titles: {}, commit: null, stopped: true }); break; } // stopped while it waited its turn: Pi is never asked
     const limited = await streamTurn(pi, `[지금: ${now()}]${header ? " " + header : ""}\n${text}`, said, images, emit);
     if (!limited) break;
     if (!markLimited(agentModel, limited) || attempt + 1 >= modelOrder().length) {
@@ -341,7 +351,7 @@ async function streamTurn(pi: Pi, message: string, text: string, images: PiImage
     console.error("commit/push failed", err);
     emit({ type: "sentence", text: say("기억은 해두었는데 GitHub 에 올리지는 못했어요.", "Remembered, but could not push it to GitHub.") });
   }
-  emit({ type: "done", sources: [...sources], changed: [...changed], titles: noteTitles([...sources]), commit });
+  emit({ type: "done", sources: [...sources], changed: [...changed], titles: noteTitles([...sources]), commit, ...(aborted ? { stopped: true } : {}) });
   if (end) emit({ type: "end", reason: end });
   if (end || tidyRequested) scheduleTidy();
   return null;

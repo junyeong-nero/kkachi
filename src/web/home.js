@@ -56,9 +56,12 @@ function changeItem(id, change) {
   if (old && item) { const n = tile(item); old.replaceWith(n); fillTile(n); }
   return item;
 }
+// Taken off at once, with 되돌리기 for a moment: back where it was, as it was set.
 function removeItem(id) {
-  saveDash(dashLayout().filter((x) => x.id !== id));
+  const was = dashLayout();
+  saveDash(was.filter((x) => x.id !== id));
   $("dash-grid")?.querySelector(`:scope > .w[data-id="${CSS.escape(id)}"]`)?.remove();
+  toast("위젯을 뺐어요", () => { saveDash(was); drawDash(); loadDash(); });
 }
 
 // What the widgets show: undefined while loading, null when it could not be read. items: each placed
@@ -169,7 +172,7 @@ function drawDash() {
   const resume = el("div", "group resume"), dock = el("div", "ask-dock"), top = el("div", "dash-top");
   const off = el("button", "w-remove top-remove", `<i>${icon("remove")}</i>`);
   off.type = "button"; off.setAttribute("aria-label", t("대화 빼기"));
-  off.addEventListener("click", () => showTop(false));
+  off.addEventListener("click", () => { showTop(false); toast("대화를 뺐어요", () => showTop(true)); });
   resume.id = "dash-resume";
   dock.append(askBox ??= makeAskBox(), off);
   top.append(dock, resume);
@@ -264,7 +267,11 @@ function fillTop() {
 function drawDashTop() {
   const top = $("dash-body").querySelector(".main-top");
   if (dashEditing) top.replaceChildren(iconButton("add", "위젯 추가", openGallery), text("h1", "", "홈"), button("완료", () => editDash(false), "play primary"));
-  else top.replaceChildren(text("h1", "", "홈"), iconButton(EDIT_PATH, "홈 편집", () => editDash(true)), iconButton(GEAR_PATH, "설정", () => openPage("settings")));
+  else { // 편집 in words, as the other pages' buttons are: the square and pen is a new chat in other apps
+    const edit = button("편집", () => editDash(true));
+    edit.setAttribute("aria-label", t("홈 편집"));
+    top.replaceChildren(text("h1", "", "홈"), edit, iconButton(GEAR_PATH, "설정", () => openPage("settings")));
+  }
 }
 function editDash(on) {
   dashEditing = on;
@@ -399,34 +406,22 @@ function holdLayer(kind, label) {
   holder.back = document.activeElement;
   return holder;
 }
-function openHold(w) {
-  if (dashEditing || !w.isConnected) return;
-  const item = w.item, name = t(WIDGETS[item.type].name), r = w.getBoundingClientRect(), d = holdLayer("held", name);
-  const ghost = w.cloneNode(true), menu = el("div", "hold-menu");
+// Held down, a thing lifts where it is over the page blurred behind, with a menu under it (or over it): a widget
+// (openHold), a conversation in 대화 (app.js). entries: each [its words, its icon, what it does, its class];
+// first(d): what the menu starts with.
+function liftMenu(node, name, entries, first = () => []) {
+  const r = node.getBoundingClientRect(), d = holdLayer("held", name);
+  const ghost = node.cloneNode(true), menu = el("div", "hold-menu");
   ghost.classList.add("ghost"); ghost.inert = true;
   Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", name);
-  const sizes = Object.keys(SIZES).filter((s) => WIDGETS[item.type].sizes.includes(s));
-  if (sizes.length > 1) {
-    const row = el("div", "hold-sizes");
-    row.setAttribute("role", "group"); row.setAttribute("aria-label", t("크기"));
-    for (const s of sizes) {
-      const b = el("button", `size-${s}`, icon(SIZE_PATH[s]));
-      b.type = "button"; b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", String(s === item.size)); b.setAttribute("aria-label", t(SIZES[s]));
-      b.addEventListener("click", () => { d.close(); if (s !== item.size) changeItem(item.id, (x) => ({ ...x, size: s })); });
-      row.append(b);
-    }
-    menu.append(row);
-  }
-  const entry = (words, path, go, cls = "") => {
+  menu.append(...first(d), ...entries.map(([words, path, go, cls = ""]) => {
     const b = el("button", cls, icon(path));
     b.type = "button"; b.setAttribute("role", "menuitem");
     b.prepend(text("span", "", words));
     b.addEventListener("click", () => { d.close(); go(); });
     return b;
-  };
-  menu.append(entry("위젯 편집", INFO_PATH, () => openWidgetEdit(item.id)), entry("홈 편집", EDIT_PATH, () => editDash(true)),
-    entry("위젯 제거", REMOVE_PATH, () => removeItem(item.id), "danger"));
+  }));
   d.replaceChildren(ghost, menu);
   d.showModal();
   // the menu under the widget, or over it; a widget too tall for either moves up to make room. It lines up
@@ -442,6 +437,36 @@ function openHold(w) {
   menu.style.left = `${Math.min(Math.max(pad, right ? r.right - m.width : r.left), innerWidth - pad - m.width)}px`;
   menu.style.transformOrigin = `${menuTop < top ? "bottom" : "top"} ${right ? "right" : "left"}`;
   requestAnimationFrame(() => (ghost.style.translate = `0 ${top - r.top}px`));
+}
+function openHold(w) {
+  if (dashEditing || !w.isConnected) return;
+  const item = w.item, sizes = Object.keys(SIZES).filter((s) => WIDGETS[item.type].sizes.includes(s));
+  liftMenu(w, t(WIDGETS[item.type].name), [["위젯 편집", INFO_PATH, () => openWidgetEdit(item.id)], ["홈 편집", EDIT_PATH, () => editDash(true)], ["위젯 제거", REMOVE_PATH, () => removeItem(item.id), "danger"]], (d) => {
+    if (sizes.length < 2) return [];
+    const row = el("div", "hold-sizes");
+    row.setAttribute("role", "group"); row.setAttribute("aria-label", t("크기"));
+    for (const s of sizes) {
+      const b = el("button", `size-${s}`, icon(SIZE_PATH[s]));
+      b.type = "button"; b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", String(s === item.size)); b.setAttribute("aria-label", t(SIZES[s]));
+      b.addEventListener("click", () => { d.close(); if (s !== item.size) changeItem(item.id, (x) => ({ ...x, size: s })); });
+      row.append(b);
+    }
+    return [row];
+  });
+}
+// A row held half a second, or right-clicked, opens its menu (a conversation in 대화); `held` on it then tells
+// its click that the hold's end is not a tap. A finger that moves on is scrolling.
+function holdable(node, open) {
+  let timer = 0, at = null;
+  const end = () => { clearTimeout(timer); timer = 0; };
+  node.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    at = { x: e.clientX, y: e.clientY }; node.held = false;
+    timer = setTimeout(() => { timer = 0; node.held = true; navigator.vibrate?.(10); open(); }, 500);
+  });
+  node.addEventListener("pointermove", (e) => { if (timer && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 8) end(); });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) node.addEventListener(type, end);
+  node.addEventListener("contextmenu", (e) => { e.preventDefault(); end(); open(); });
 }
 function openWidgetEdit(id) {
   const first = dashLayout().find((x) => x.id === id);
@@ -744,7 +769,7 @@ registerWidget({
       save.disabled = false;
       if (!r.ok) { toast("저장하지 못했어요"); return; }
       area.value = ""; area.blur();
-      toast("정리 전에 넣었어요");
+      toast("정리 전에 넣었어요", () => undoMemo(r.path, () => (area.value = words)));
       loadNotes(); loadDash();
     }, "play primary");
     area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); } });
@@ -763,7 +788,9 @@ registerWidget({
     if (size === "small") {
       const dots = el("div", "w-dots");
       for (const d of all.slice(0, 12)) dots.append(el("span", `dot ${!d.online ? "off" : d.armed ? "ok" : "wait"}`));
-      return { key, open: () => showTab("devices"), body: [wLabel("devices"), wFill(), wText("w-big", `${on.length}/${all.length}`), wText("w-sub", "켜져 있어요"), dots] };
+      // under the figure, what it comes to in words: read alone, "0/1" over "켜져 있어요" said the opposite
+      const words = all.length === 1 ? (on.length ? "켜져 있어요" : "꺼져 있어요") : on.length === all.length ? "모두 켜져 있어요" : on.length ? t("{n}대 켜져 있어요", { n: on.length }) : "모두 꺼져 있어요";
+      return { key, open: () => showTab("devices"), body: [wLabel("devices"), wFill(), wText("w-big", `${on.length}/${all.length}`), wText("w-sub", words), dots] };
     }
     const grid = el("div", "w-devs"), shown = optionOf(item, "show") === "online" ? on : all;
     if (!shown.length) return { key, open: () => showTab("devices"), body: [wLabel("devices", t("기기 {on}/{all} 켜짐", { on: on.length, all: all.length })), wText("w-sub w-empty", "켜진 기기가 없어요")] };
@@ -854,7 +881,7 @@ function dayRanges(days) {
 function eventWhen(e, withDay) {
   if (e.allDay) {
     const s = localDay(e.start), today = new Date(), d = s < today && localDay(e.end) > today ? today : s;
-    return withDay ? `${dayWord(d, true)} · ${t("하루 종일")}` : t("하루 종일");
+    return withDay ? dayWord(d, true) : t("하루 종일"); // in a widget a day with no time is the whole day: the room is the title's
   }
   const s = new Date(e.start);
   return withDay && !sameDay(s, new Date()) ? `${dayWord(s, true)} ${timeOf(s)}` : timeOf(s);
@@ -917,8 +944,8 @@ function renderWeatherPage() {
     const now = wx(w.now.code, w.now.day), block = el("div", "now-weather", now.svg), words = el("div");
     words.append(wText("w-big", `${w.now.temp}°`), wText("w-sub", `${now.words} · ${t("최고 {max}° 최저 {min}°", { max: w.today.max, min: w.today.min })}`));
     block.append(words);
-    const hours = el("div", "hours");
-    for (const h of w.hours) hours.append(el("span", "", `<span>${hourWord(h.t)}</span>${wx(h.code, h.day).svg}<span>${h.temp}°</span>`));
+    const hours = el("div", "hours"), strip = hours.appendChild(el("div", "hours-in")); // the strip scrolls inside its surface (index.html)
+    for (const h of w.hours) strip.append(el("span", "", `<span>${hourWord(h.t)}</span>${wx(h.code, h.day).svg}<span>${h.temp}°</span>`));
     const days = groupOf(w.days.map((d) => {
       const r = row(dayWord(localDay(d.date)), `${d.min}° / ${d.max}°`);
       r.classList.add("cap");
@@ -973,7 +1000,7 @@ function weatherSettings() {
   here.querySelector(".sub").textContent = t("위치 권한을 물어요");
   here.addEventListener("click", () => {
     if (!navigator.geolocation) { toast("위치를 쓸 수 없어요"); return; }
-    navigator.geolocation.getCurrentPosition((p) => setPlace({ name: t("현재 위치"), lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }), () => toast("위치를 쓸 수 없어요"), { timeout: 10_000 });
+    navigator.geolocation.getCurrentPosition((p) => setPlace({ name: t("저장한 위치"), lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }), () => toast("위치를 쓸 수 없어요"), { timeout: 10_000 });
   });
   rows.push(here);
   const search = el("input", "search-field");
@@ -1181,8 +1208,13 @@ function openAddEvent() {
     add.disabled = false;
     if (!r.ok) { err.textContent = t(r.error ?? "추가하지 못했어요"); return; }
     d.close();
-    toast("일정을 추가했어요");
     const [y, m] = date.value.split("-").map(Number);
+    toast("일정을 추가했어요", r.id && (async () => { // 되돌리기: off the calendar again, and what shows it read anew
+      if (!(await post("/api/calendar/event/undo", { id: r.id })).ok) { toast("되돌리지 못했어요"); return; }
+      cal.months.delete(`${y}-${m}`);
+      if (page() === "calendar" && cal.y === y && cal.m === m) loadMonth();
+      loadDash(true);
+    }));
     cal.months.delete(`${y}-${m}`);
     if (y === cal.y && m === cal.m) { cal.day = date.value; loadMonth(); } else goMonth((y - cal.y) * 12 + m - cal.m);
     cal.day = date.value; renderCalendarPage();
