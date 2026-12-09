@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A chubby magpie seen from the side: black, a white belly, a short beak and the long tail held up, so
+       its outline alone says "bird" at the size of a browser tab. It is on a tile, the teal of a magpie's
+       wing, light enough for the black and dark enough for the white: on nothing, one of the two was
+       always lost against the page. The tile is a full square, as an iPhone wants it (it cuts the corners
+       itself); for a page or a tab, render it with rx="225" on the tile. -->
+  <defs>
+    <!-- the outline around two circles: the body (499 555, r 265) and the head (643 413, r 208) -->
+    <path id="bird" d="M730.7 683.6 A265 265 0 1 1 373.7 321.5 L544.6 229.7 A208 208 0 0 1 824.9 513.9 Z"/>
+    <clipPath id="in-bird"><use href="#bird"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="#5DB8AE"/>
+  <!-- the tail, behind the body -->
+  <path d="M355 473 L135 253" stroke="#0E1114" stroke-width="86" stroke-linecap="round"/>
+  <!-- the beak: its stroke rounds the corners -->
+  <path d="M806 386 L925 438 L806 466 Z" fill="#0E1114" stroke="#0E1114" stroke-width="14" stroke-linejoin="round"/>
+  <use href="#bird" fill="#0E1114"/>
+  <!-- the white belly, and the eye -->
+  <ellipse clip-path="url(#in-bird)" cx="480" cy="769" rx="318" ry="261" fill="#fff"/>
+  <circle cx="705" cy="369" r="36" fill="#fff"/>
+</svg>

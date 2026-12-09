@@ -112,7 +112,7 @@ Bun.serve({
         if (["/vendor/marked.min.js", "/vendor/purify.min.js"].includes(pathname)) {
           return new Response(Bun.file(join(web, pathname.slice(1))), { headers: { "Content-Type": "text/javascript", "Cache-Control": "max-age=86400" } });
         }
-        // App icon rendered from assets/icon/icon-perch.svg (see .impeccable/design-full.md)
+        // App icon rendered from assets/icon/icon-side.svg (see .impeccable/design-full.md)
         if (["/icon.png", "/apple-touch-icon.png", "/favicon.png"].includes(pathname)) {
           return new Response(Bun.file(join(web, pathname.slice(1))), { headers: { "Content-Type": "image/png" } });
         }
